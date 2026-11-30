@@ -39,10 +39,13 @@ import com.example.i18n.localizeHeroNameByIdOrRu
 import com.example.i18n.localizedEffectDescription
 import com.example.i18n.localizedName
 import com.example.i18n.tr
+import com.example.model.Artifact
 import com.example.model.BattleCard
 import com.example.model.BattlePhase
 import com.example.model.BattleState
 import com.example.model.HeroBattleQuote
+import com.example.model.HeroCard
+import com.example.model.HeroType
 import com.example.model.TOWER_ROOF_FLOOR
 import com.example.model.TOWER_TOTAL_FLOORS
 import com.example.ui.components.AutoShrinkText
@@ -65,10 +68,20 @@ fun BattleScreen(
     onDismissFirstTurnModal: () -> Unit = {},
     onClaimColiseumPrize: () -> Unit = onExitBattle,
     onContinueColiseum: () -> Unit = {},
+    allHeroes: List<HeroCard> = emptyList(),
+    allArtifacts: List<Artifact> = emptyList(),
+    onDeployColiseumReserve: (slotIndex: Int, heroId: String) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier
 ) {
     var showSurrenderConfirmDialog by remember { mutableStateOf(false) }
     var dismissedStartQuote by remember(battleState.battleStartQuote) { mutableStateOf(false) }
+    var reservePickerSlotIndex by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(battleState.phase, battleState.coliseumReserveCount) {
+        if (battleState.phase != BattlePhase.PLAYER_TURN || battleState.coliseumReserveCount <= 0) {
+            reservePickerSlotIndex = null
+        }
+    }
 
     LaunchedEffect(battleState.battleStartQuote, battleState.showArenaFirstTurnModal) {
         if (battleState.battleStartQuote != null && !battleState.showArenaFirstTurnModal && !dismissedStartQuote) {
@@ -217,6 +230,14 @@ fun BattleScreen(
 
             // CENTER DIVIDER & ROUND BANNER (Matching Image 1)
             val aliveAlliesCount = battleState.playerCards.count { it.isAlive }
+            val round1FirstTurnActed = when {
+                battleState.round != 1 -> null
+                battleState.phase == BattlePhase.PLAYER_TURN && battleState.isPlayerFirstTurn ->
+                    battleState.playerCards.count { it.hasActedThisRound }
+                battleState.phase == BattlePhase.ENEMY_TURN && !battleState.isPlayerFirstTurn ->
+                    battleState.enemyCards.count { it.hasActedThisRound }
+                else -> null
+            }
             CenterRoundDivider(
                 round = battleState.round,
                 phase = battleState.phase,
@@ -224,10 +245,20 @@ fun BattleScreen(
                 totalPlayerMana = totalPlayerMana,
                 isAwaitingAllyTarget = battleState.pendingSkillSlot != null && battleState.pendingSkillSlot == battleState.selectedPlayerSlot,
                 hasOtherAliveAlly = aliveAlliesCount > 1,
+                round1FirstTurnActedCount = round1FirstTurnActed,
+                coliseumReserveCount = if (battleState.isColiseum) battleState.coliseumReserveCount else 0,
                 onCastSkill = onCastSkill
             )
 
             // PLAYER 2x2 BOARD
+            val canDeployReserveAtSlot: (BattleCard?) -> Boolean = { slotCard ->
+                battleState.isColiseum &&
+                    battleState.phase == BattlePhase.PLAYER_TURN &&
+                    !battleState.isProcessingRoundEffects &&
+                    battleState.coliseumReserveCount > 0 &&
+                    slotCard != null &&
+                    !slotCard.isAlive
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -243,6 +274,8 @@ fun BattleScreen(
                 ) {
                     val card0 = battleState.playerCards.firstOrNull { it.slotIndex == 0 }
                     val card1 = battleState.playerCards.firstOrNull { it.slotIndex == 1 }
+                    val reserve0 = canDeployReserveAtSlot(card0)
+                    val reserve1 = canDeployReserveAtSlot(card1)
 
                     BattleCardWidget(
                         card = card0,
@@ -252,7 +285,8 @@ fun BattleScreen(
                         attackAnimation = battleState.activeAttackAnimation,
                         dotHitTargets = battleState.dotHitTargets,
                         teamMana = battleState.playerTeamMana,
-                        onClick = { onSelectPlayerSlot(0) }
+                        isReserveReplaceable = reserve0,
+                        onClick = { if (reserve0) reservePickerSlotIndex = 0 else onSelectPlayerSlot(0) }
                     )
 
                     BattleCardWidget(
@@ -263,7 +297,8 @@ fun BattleScreen(
                         attackAnimation = battleState.activeAttackAnimation,
                         dotHitTargets = battleState.dotHitTargets,
                         teamMana = battleState.playerTeamMana,
-                        onClick = { onSelectPlayerSlot(1) }
+                        isReserveReplaceable = reserve1,
+                        onClick = { if (reserve1) reservePickerSlotIndex = 1 else onSelectPlayerSlot(1) }
                     )
                 }
 
@@ -274,6 +309,8 @@ fun BattleScreen(
                 ) {
                     val card2 = battleState.playerCards.firstOrNull { it.slotIndex == 2 }
                     val card3 = battleState.playerCards.firstOrNull { it.slotIndex == 3 }
+                    val reserve2 = canDeployReserveAtSlot(card2)
+                    val reserve3 = canDeployReserveAtSlot(card3)
 
                     BattleCardWidget(
                         card = card2,
@@ -283,7 +320,8 @@ fun BattleScreen(
                         attackAnimation = battleState.activeAttackAnimation,
                         dotHitTargets = battleState.dotHitTargets,
                         teamMana = battleState.playerTeamMana,
-                        onClick = { onSelectPlayerSlot(2) }
+                        isReserveReplaceable = reserve2,
+                        onClick = { if (reserve2) reservePickerSlotIndex = 2 else onSelectPlayerSlot(2) }
                     )
 
                     BattleCardWidget(
@@ -294,7 +332,8 @@ fun BattleScreen(
                         attackAnimation = battleState.activeAttackAnimation,
                         dotHitTargets = battleState.dotHitTargets,
                         teamMana = battleState.playerTeamMana,
-                        onClick = { onSelectPlayerSlot(3) }
+                        isReserveReplaceable = reserve3,
+                        onClick = { if (reserve3) reservePickerSlotIndex = 3 else onSelectPlayerSlot(3) }
                     )
                 }
             }
@@ -423,6 +462,41 @@ fun BattleScreen(
                     onClick = { dismissedStartQuote = true }
                 )
             }
+        }
+
+        // COLISEUM RESERVE BENCH PICKER DIALOG (styled identically to Coliseum Deck Picker)
+        reservePickerSlotIndex?.let { slot ->
+            val usedIds = battleState.coliseumUsedHeroIds + battleState.playerCards.map { it.heroId }
+            val benchHeroes = allHeroes.filter { hero ->
+                hero.isUnlocked &&
+                    hero.id !in usedIds &&
+                    (slot !in 2..3 || hero.heroType != HeroType.MELEE)
+            }
+            ColiseumHeroPickerDialog(
+                slotIndex = slot,
+                availableHeroes = benchHeroes,
+                artifacts = allArtifacts,
+                titleText = tr("Запасная карта в слот ${slot + 1}", "Bench Hero for Slot ${slot + 1}"),
+                emptyText = if (slot in 2..3) {
+                    tr(
+                        "Нет свободных карт Дальнего или Смешанного боя на скамейке.",
+                        "No available Ranged or Hybrid bench heroines."
+                    )
+                } else {
+                    tr(
+                        "Нет свободных открытых героинь на скамейке.",
+                        "No available unlocked bench heroines."
+                    )
+                },
+                showClearSlotButton = false,
+                onSelectHero = { hero ->
+                    if (onDeployColiseumReserve(slot, hero.id)) {
+                        reservePickerSlotIndex = null
+                    }
+                },
+                onDismiss = { reservePickerSlotIndex = null },
+                dialogTestTag = "coliseum_bench_picker_dialog"
+            )
         }
 
         // VICTORY / DEFEAT MODAL OVERLAY
@@ -568,6 +642,8 @@ fun CenterRoundDivider(
     totalPlayerMana: Int,
     isAwaitingAllyTarget: Boolean = false,
     hasOtherAliveAlly: Boolean = true,
+    round1FirstTurnActedCount: Int? = null,
+    coliseumReserveCount: Int = 0,
     onCastSkill: () -> Unit
 ) {
     Surface(
@@ -595,7 +671,11 @@ fun CenterRoundDivider(
                 Text(
                     text = when {
                         isAwaitingAllyTarget -> tr("Выберите союзницу 🌿", "Pick an ally 🌿")
+                        phase == BattlePhase.PLAYER_TURN && round1FirstTurnActedCount != null ->
+                            tr("Ваш ход ($round1FirstTurnActedCount/3)", "Your Turn ($round1FirstTurnActedCount/3)")
                         phase == BattlePhase.PLAYER_TURN -> tr("Ваш ход", "Your Turn")
+                        phase == BattlePhase.ENEMY_TURN && round1FirstTurnActedCount != null ->
+                            tr("Ход врага ($round1FirstTurnActedCount/3)...", "Enemy Turn ($round1FirstTurnActedCount/3)...")
                         phase == BattlePhase.ENEMY_TURN -> tr("Ход врага...", "Enemy Turn...")
                         else -> ""
                     },
@@ -609,29 +689,51 @@ fun CenterRoundDivider(
                 )
             }
 
-            // Dedicated Mana Counter widget during battle: displays total accumulated team mana
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF101738),
-                border = BorderStroke(1.dp, Color(0xFF42A5F5).copy(alpha = 0.8f)),
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .testTag("player_mana_counter")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                // Dedicated Mana Counter widget during battle: displays total accumulated team mana
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF101738),
+                    border = BorderStroke(1.dp, Color(0xFF42A5F5).copy(alpha = 0.8f)),
+                    modifier = Modifier.testTag("player_mana_counter")
                 ) {
-                    Text(text = "⚡", fontSize = 12.sp)
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = tr("Мана: $totalPlayerMana", "Mana: $totalPlayerMana"),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFE3F2FD),
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(text = "⚡", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = tr("Мана: $totalPlayerMana", "Mana: $totalPlayerMana"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE3F2FD),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                if (coliseumReserveCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFF0A2E2B),
+                        border = BorderStroke(1.dp, Color(0xFF4DB6AC)),
+                        modifier = Modifier.testTag("battle_coliseum_reserve_badge")
+                    ) {
+                        Text(
+                            text = tr("🃏 $coliseumReserveCount", "🃏 $coliseumReserveCount"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF80CBC4),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -1380,6 +1482,17 @@ fun ArenaFirstTurnDialog(
                         color = if (isPlayerFirstTurn) GameGoldLight else Color(0xFFFF8A80),
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp
+                    )
+
+                    Text(
+                        text = tr(
+                            "В 1-м раунде первый игрок ходит 3 картами из 4.",
+                            "In Round 1, the first mover acts with 3 of 4 cards."
+                        ),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFDDD2F0),
+                        textAlign = TextAlign.Center
                     )
 
                     Text(

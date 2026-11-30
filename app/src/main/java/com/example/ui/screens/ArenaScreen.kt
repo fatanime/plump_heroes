@@ -196,7 +196,7 @@ fun ArenaScreen(
                         )
                     }
                     Text(
-                        text = tr("+28 🏆 за победу", "+28 🏆 per win"),
+                        text = tr("До +28 🏆 за победу", "Up to +28 🏆 per win"),
                         fontSize = 9.sp,
                         color = Color(0xFF81C784)
                     )
@@ -329,6 +329,31 @@ fun ArenaBotCard(
                             .testTag("arena_hard_bot_badge")
                     )
                 }
+            } else if (bot.rankModifierPercent < 0) {
+                val isStronglyWeaker = bot.rankModifierPercent <= -30
+                val badgeBg = if (isStronglyWeaker) Color(0xFF123828) else Color(0xFF2F2B12)
+                val badgeBorder = if (isStronglyWeaker) Color(0xFF66BB6A) else Color(0xFFFFCA28)
+                val badgeTextColor = if (isStronglyWeaker) Color(0xFFA5D6A7) else Color(0xFFFFE082)
+                val badgeTag = if (isStronglyWeaker) "arena_weak_30_badge" else "arena_weak_15_badge"
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = badgeBg,
+                    border = BorderStroke(1.dp, badgeBorder)
+                ) {
+                    Text(
+                        text = if (isStronglyWeaker) {
+                            tr("🟢 СЛАБЫЙ БОТ (${bot.rankModifierPercent}% 🏆)", "🟢 WEAK BOT (${bot.rankModifierPercent}% 🏆)")
+                        } else {
+                            tr("🟡 СЛЕГКА СЛАБЕЕ (${bot.rankModifierPercent}% 🏆)", "🟡 SLIGHTLY WEAKER (${bot.rankModifierPercent}% 🏆)")
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = badgeTextColor,
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .testTag(badgeTag)
+                    )
+                }
             }
 
             Row(
@@ -381,8 +406,8 @@ fun ArenaBotCard(
             // Reward preview row
             Text(
                 text = tr(
-                    "Награда: 🪙 $rewardGoldDisplay • 💎 ${bot.rewardGems} • ⭐ ${bot.rewardExp} XP",
-                    "Reward: 🪙 $rewardGoldDisplay • 💎 ${bot.rewardGems} • ⭐ ${bot.rewardExp} XP"
+                    "Награда: 🪙 $rewardGoldDisplay • 💎 ${bot.rewardGems} • ⭐ ${bot.rewardExp} XP • 🏆 +${bot.rewardTrophies}",
+                    "Reward: 🪙 $rewardGoldDisplay • 💎 ${bot.rewardGems} • ⭐ ${bot.rewardExp} XP • 🏆 +${bot.rewardTrophies}"
                 ),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

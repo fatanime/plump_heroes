@@ -1921,7 +1921,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val victoryEventMessage: String?
     )
 
-    private fun prepareCampaignBattleSetup(stage: CampaignStage): CampaignBattleSetup {
+    private fun prepareCampaignBattleSetup(stage: CampaignStage, isRaid: Boolean = false): CampaignBattleSetup {
         val effectiveStage = stage.copy(
             enemyHeroIds = resolveEffectiveCampaignEnemyHeroIds(stage, _allHeroes.value)
         )
@@ -2013,7 +2013,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val isRepeat = stage.stars > 0
-        val stagePayout = calculateCareerStagePayout(stage)
+        val stagePayout = calculateCareerStagePayout(stage, isRaid = isRaid)
         val actualGold = stagePayout.gold
         val rewardArtifact = if (isRepeat) null else when (stage.id) {
             101 -> repository.getArtifactCatalog()["art_base_1"]
@@ -2096,8 +2096,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun getCareerRaidCooldownRemainingMs(nowMs: Long = System.currentTimeMillis()): Long {
+        return computeCareerRaidCooldownRemainingMs(_playerProfile.value, nowMs)
+    }
+
     fun getCareerAutoBattleCooldownRemainingMs(nowMs: Long = System.currentTimeMillis()): Long {
-        return computeCareerAutoBattleCooldownRemainingMs(_playerProfile.value, nowMs)
+        return getCareerRaidCooldownRemainingMs(nowMs)
     }
 
     fun startCampaignBattle(stage: CampaignStage) {
@@ -2125,9 +2129,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun startCampaignAutoBattle(stage: CampaignStage, nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun startCampaignRaid(stage: CampaignStage, nowMs: Long = System.currentTimeMillis()): Boolean {
         if (stage.clearCount <= 10 || !isDeckValid()) return false
-        if (getCareerAutoBattleCooldownRemainingMs(nowMs) > 0L) return false
+        if (getCareerRaidCooldownRemainingMs(nowMs) > 0L) return false
 
         _playerProfile.update {
             it.copy(
@@ -2137,14 +2141,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         repository.savePlayerProfile(_playerProfile.value)
 
-        val setup = prepareCampaignBattleSetup(stage)
+        val setup = prepareCampaignBattleSetup(stage, isRaid = true)
         battleViewModel.runInstantAutoBattle(
             playerCards = setup.playerBattleCards,
             enemyCards = setup.enemyBattleCards,
             enemyName = stage.localizedTitle(),
             enemyTitle = tr(
-                "Автобой Карьеры (Ур. сложности ${stage.recommendedPower})",
-                "Career Auto-Battle (Power ${stage.recommendedPower})"
+                "Рейд Карьеры (Ур. сложности ${stage.recommendedPower})",
+                "Career Raid (Power ${stage.recommendedPower})"
             ),
             rewardGold = setup.actualGold,
             rewardGems = setup.rewardGems,
@@ -2156,9 +2160,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             victoryEventMessage = setup.victoryEventMessage,
             campaignStageId = stage.id,
             isBoss = setup.effectiveStage.isBoss,
+            isCareerRaid = true,
             onBattleEnd = { isVictory, state -> handleBattleFinished(isVictory, state) }
         )
         return true
+    }
+
+    fun startCampaignAutoBattle(stage: CampaignStage, nowMs: Long = System.currentTimeMillis()): Boolean {
+        return startCampaignRaid(stage, nowMs)
     }
 
     fun startArenaBattle(bot: ArenaBot) {
@@ -2282,6 +2291,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             rewardGold = actualRewardGold,
             rewardGems = bot.rewardGems,
             rewardExp = bot.rewardExp,
+            rewardTrophies = bot.rewardTrophies,
             rewardArtifact = null,
             campaignChapter = 0,
             battleBgRes = arenaBg,
@@ -2372,7 +2382,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 levelUpGemsBonus += calculateLevelUpGemsReward(tempLevel)
             }
             newLvl = tempLevel
-            val newTrophies = if (state.isArena) profile.trophies + 28 else profile.trophies
+            val newTrophies = if (state.isArena) profile.trophies + state.rewardTrophies else profile.trophies
 
             val newAmulets = profile.foundAmulets.toMutableList()
             state.foundAmulet?.let { amulet ->
@@ -2513,7 +2523,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     val stages = chapter.stages.map { stage ->
                         if ((state.campaignStageId != null && stage.id == state.campaignStageId) || stage.title == state.enemyName) {
                             clearedStageId = stage.id
-                            clearedStagePayout = calculateCareerStagePayout(stage)
+                            clearedStagePayout = calculateCareerStagePayout(stage, isRaid = state.isCareerRaid)
                             if (stage.isBoss) clearedBossStage = true
                             val previousStars = stage.stars
                             earnedNewStars = (starsEarned - previousStars).coerceAtLeast(0)
@@ -2808,7 +2818,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             initialDeckAtk = initialDeckAtk,
             initialDeckHp = initialDeckHp,
             avgDeckLevel = avgDeckLevel,
-            playerCards = playerCards
+            playerCards = playerCards,
+            usedHeroIds = deckHeroes.map { it.id }.toSet()
         )
         prepareColiseumBattlePreview(
             battleNumber = 1,
@@ -3003,6 +3014,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             coliseumBattleNumber = preview.battleNumber,
             coliseumAccumulatedGold = run.accumulatedGold,
             coliseumAccumulatedGems = run.accumulatedGems,
+            coliseumReserveCount = run.reserveSubstitutionsAvailable,
+            coliseumUsedHeroIds = run.usedHeroIds,
             isBoss = preview.battleNumber % 5 == 0,
             onBattleEnd = { isVictory, endState -> handleBattleFinished(isVictory, endState) }
         )
@@ -3090,7 +3103,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _coliseumRunState.value = (run ?: ColiseumRunState(battleNumber = state.coliseumBattleNumber)).copy(
             accumulatedGold = newAccGold,
             accumulatedGems = newAccGems,
-            playerCards = updatedSnapshots
+            playerCards = updatedSnapshots,
+            reserveSubstitutionsAvailable = state.coliseumReserveCount,
+            usedHeroIds = (run?.usedHeroIds ?: emptySet()) + state.coliseumUsedHeroIds + updatedSnapshots.map { it.heroId }
         )
 
         _playerProfile.update { p ->
@@ -3177,17 +3192,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         battleViewModel.exitBattle()
 
         if (completedBattle >= 3 && completedBattle % 3 == 0) {
-            val healPct = if (completedBattle == 3) 20 else 35
+            val healPct = if (completedBattle == 3) 50 else 65
             val revivePct = if (completedBattle == 3) 35 else 50
             val aliveCount = run.playerCards.count { it.isAlive }
             val deadCards = run.playerCards.filter { !it.isAlive }
+            val usedIds = run.usedHeroIds + run.playerCards.map { it.heroId }
+            val availableBenchCount = _allHeroes.value.count { it.isUnlocked && it.id !in usedIds }
             _coliseumMilestoneBonusOffer.value = ColiseumMilestoneBonusOffer(
                 completedBattleNumber = completedBattle,
                 healPercent = healPct,
                 revivePercent = revivePct,
                 aliveCount = aliveCount,
                 deadCards = deadCards,
-                currentBonusStartMana = run.bonusStartMana
+                currentBonusStartMana = run.bonusStartMana,
+                currentReserveSubstitutions = run.reserveSubstitutionsAvailable,
+                availableBenchCount = availableBenchCount
             )
         } else {
             val nextBattle = completedBattle + 1
@@ -3272,6 +3291,92 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             initialDeckHp = run.initialDeckHp,
             avgDeckLevel = run.avgDeckLevel
         )
+    }
+
+    fun applyColiseumMilestoneReserve() {
+        val offer = _coliseumMilestoneBonusOffer.value ?: return
+        val run = _coliseumRunState.value ?: return
+        if (offer.availableBenchCount <= 0) return
+
+        val nextBattle = offer.completedBattleNumber + 1
+        _coliseumRunState.value = run.copy(
+            battleNumber = nextBattle,
+            reserveSubstitutionsAvailable = run.reserveSubstitutionsAvailable + 1
+        )
+        _coliseumMilestoneBonusOffer.value = null
+        triggerHaptic(true)
+        prepareColiseumBattlePreview(
+            battleNumber = nextBattle,
+            initialDeckAtk = run.initialDeckAtk,
+            initialDeckHp = run.initialDeckHp,
+            avgDeckLevel = run.avgDeckLevel
+        )
+    }
+
+    fun getEligibleColiseumBenchHeroes(slotIndex: Int): List<HeroCard> {
+        val state = battleState.value ?: return emptyList()
+        if (!state.isColiseum || state.coliseumReserveCount <= 0) return emptyList()
+        val targetCard = state.playerCards.firstOrNull { it.slotIndex == slotIndex } ?: return emptyList()
+        if (targetCard.isAlive) return emptyList()
+        val usedIds = state.coliseumUsedHeroIds +
+            (_coliseumRunState.value?.usedHeroIds ?: emptySet()) +
+            state.playerCards.map { it.heroId }
+        return _allHeroes.value.filter { hero ->
+            hero.isUnlocked &&
+                hero.id !in usedIds &&
+                (slotIndex !in 2..3 || hero.heroType != HeroType.MELEE)
+        }
+    }
+
+    fun deployColiseumReserveHero(slotIndex: Int, heroId: String): Boolean {
+        val state = battleState.value ?: return false
+        if (!state.isColiseum || state.phase != BattlePhase.PLAYER_TURN || state.isProcessingRoundEffects) return false
+        if (state.coliseumReserveCount <= 0) return false
+        val targetCard = state.playerCards.firstOrNull { it.slotIndex == slotIndex } ?: return false
+        if (targetCard.isAlive) return false
+        val hero = _allHeroes.value.firstOrNull { it.id == heroId && it.isUnlocked } ?: return false
+        if (slotIndex in 2..3 && hero.heroType == HeroType.MELEE) {
+            postDropMessage(tr("Ближний бой только в 1 ряду!", "Melee heroes can only be placed in row 1!"))
+            return false
+        }
+        val usedIds = state.coliseumUsedHeroIds +
+            (_coliseumRunState.value?.usedHeroIds ?: emptySet()) +
+            state.playerCards.map { it.heroId }
+        if (hero.id in usedIds) return false
+
+        val totalAtk = hero.calculateTotalAtk(_inventoryArtifacts.value)
+        val totalArmor = hero.calculateTotalArmor(_inventoryArtifacts.value)
+        val totalHp = hero.calculateTotalHp(_inventoryArtifacts.value)
+        val replacementCard = BattleCard(
+            heroId = hero.id,
+            name = hero.name,
+            title = hero.title,
+            heroType = hero.heroType,
+            rarity = hero.rarity,
+            element = hero.element,
+            imageRes = hero.imageRes,
+            slotIndex = slotIndex,
+            isPlayer = true,
+            level = hero.level,
+            maxHp = totalHp,
+            currentHp = totalHp,
+            maxArmor = totalArmor,
+            currentArmor = totalArmor,
+            atk = totalAtk,
+            attackPattern = hero.attackPattern,
+            skill = if (hero.level >= 3) hero.activeSkill else null,
+            availableSkills = hero.getUnlockedSkills()
+        )
+        if (!battleViewModel.applyColiseumReserveDeployment(slotIndex, replacementCard)) return false
+
+        _coliseumRunState.update { run ->
+            run?.copy(
+                reserveSubstitutionsAvailable = (run.reserveSubstitutionsAvailable - 1).coerceAtLeast(0),
+                usedHeroIds = run.usedHeroIds + hero.id,
+                playerCards = run.playerCards.map { if (it.slotIndex == slotIndex) replacementCard else it }
+            )
+        }
+        return true
     }
 
     fun selectPlayerSlot(slotIndex: Int) = battleViewModel.selectPlayerSlot(slotIndex)

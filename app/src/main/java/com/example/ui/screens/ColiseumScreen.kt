@@ -65,6 +65,7 @@ fun ColiseumScreen(
     onApplyMilestoneHeal: () -> Unit,
     onApplyMilestoneRevive: (Int) -> Unit,
     onApplyMilestoneMana: () -> Unit = {},
+    onApplyMilestoneReserve: () -> Unit = {},
     onCompleteTutorial: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -362,6 +363,18 @@ fun ColiseumScreen(
                                 modifier = Modifier.testTag("coliseum_intermission_mana_badge")
                             )
                         }
+                        if (runState.reserveSubstitutionsAvailable > 0) {
+                            Text(
+                                text = tr(
+                                    "🃏 Запасных карт в бою: ${runState.reserveSubstitutionsAvailable}",
+                                    "🃏 Bench swaps in battle: ${runState.reserveSubstitutionsAvailable}"
+                                ),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF80CBC4),
+                                modifier = Modifier.testTag("coliseum_intermission_reserve_badge")
+                            )
+                        }
 
                         Text(
                             text = tr("Здоровье команды сейчас:", "Current squad health:"),
@@ -541,139 +554,25 @@ fun ColiseumScreen(
             val currentSlotHeroId = coliseumDeckHeroIds.getOrNull(slot)
             val availableHeroes = heroes.filter { it.isUnlocked && it.id !in otherSlotsIds }
 
-            Dialog(
-                onDismissRequest = { pickerSlotIndex = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = GameSurfaceDark,
-                    border = BorderStroke(1.5.dp, GameGold),
-                    modifier = Modifier
-                        .fillMaxWidth(0.94f)
-                        .widthIn(max = 440.dp)
-                        .heightIn(max = 580.dp)
-                        .testTag("coliseum_picker_dialog")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = tr("Выбор в слот ${slot + 1}", "Pick for Slot ${slot + 1}"),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = GameGoldLight,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = { pickerSlotIndex = null },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = tr("Закрыть", "Close"),
-                                    tint = Color(0xFFAFA2C6)
-                                )
-                            }
-                        }
-
-                        if (slot in 2..3) {
-                            Text(
-                                text = tr(
-                                    "🏹 Задний ряд: только Дальний или Смешанный бой",
-                                    "🏹 Back row: Ranged or Hybrid heroines only"
-                                ),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = StatAtkBlue
-                            )
-                        }
-
-                        if (currentSlotHeroId != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    onAssignHeroToSlot(slot, null)
-                                    pickerSlotIndex = null
-                                },
-                                border = BorderStroke(1.dp, Color(0xFFEF5350)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8A80)),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 42.dp)
-                                    .testTag("coliseum_clear_slot_button")
-                            ) {
-                                Text(
-                                    text = tr("Убрать карту из слота", "Clear Slot"),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        if (availableHeroes.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = tr(
-                                        "Нет свободных открытых героинь. Очистите другой слот, чтобы переставить карту.",
-                                        "No available unlocked heroines. Clear another slot to rearrange your deck."
-                                    ),
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFAFA2C6),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(2),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f, fill = false)
-                            ) {
-                                items(availableHeroes, key = { it.id }) { hero ->
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        HeroCardItem(
-                                            hero = hero,
-                                            allArtifacts = artifacts,
-                                            isSelectedInDeck = currentSlotHeroId == hero.id,
-                                            showUpgradeIndicator = false,
-                                            onClick = {
-                                                val isMeleeInBack = slot in 2..3 && hero.heroType == HeroType.MELEE
-                                                onAssignHeroToSlot(slot, hero.id)
-                                                if (!isMeleeInBack) {
-                                                    pickerSlotIndex = null
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .widthIn(max = 152.dp)
-                                                .fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
+            ColiseumHeroPickerDialog(
+                slotIndex = slot,
+                availableHeroes = availableHeroes,
+                artifacts = artifacts,
+                currentSlotHeroId = currentSlotHeroId,
+                showClearSlotButton = currentSlotHeroId != null,
+                onClearSlot = {
+                    onAssignHeroToSlot(slot, null)
+                    pickerSlotIndex = null
+                },
+                onSelectHero = { hero ->
+                    val isMeleeInBack = slot in 2..3 && hero.heroType == HeroType.MELEE
+                    onAssignHeroToSlot(slot, hero.id)
+                    if (!isMeleeInBack) {
+                        pickerSlotIndex = null
                     }
-                }
-            }
+                },
+                onDismiss = { pickerSlotIndex = null }
+            )
         }
 
         // Pre-Battle Announcement Modal
@@ -939,6 +838,46 @@ fun ColiseumScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
+
+                            // Option 4: +1 Reserve / Bench Card (can deploy onto a fallen slot during battle)
+                            val canTakeReserve = offer.availableBenchCount > 0
+                            val nextReserveCount = offer.currentReserveSubstitutions + 1
+                            Button(
+                                onClick = onApplyMilestoneReserve,
+                                enabled = canTakeReserve,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF00695C),
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF2B223E),
+                                    disabledContentColor = Color(0xFF8D81A3)
+                                ),
+                                border = if (canTakeReserve) BorderStroke(1.2.dp, Color(0xFF80CBC4)) else null,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("coliseum_milestone_reserve_button")
+                            ) {
+                                AutoShrinkText(
+                                    text = if (canTakeReserve) {
+                                        tr(
+                                            "🃏 +1 запасная карта (будет замен: $nextReserveCount)",
+                                            "🃏 +1 Reserve card (bench swaps: $nextReserveCount)"
+                                        )
+                                    } else {
+                                        tr(
+                                            "🃏 +1 запасная карта (нет свободных карт)",
+                                            "🃏 +1 Reserve card (no spare heroines)"
+                                        )
+                                    },
+                                    color = if (canTakeReserve) Color.White else Color(0xFF8D81A3),
+                                    initialFontSizeSp = 13.5f,
+                                    minFontSizeSp = 9f,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         } else {
                             // Dead Card Selector when >1 cards fell
                             Column(
@@ -1034,6 +973,146 @@ fun ColiseumScreen(
                 },
                 onFinishTutorial = { onCompleteTutorial() }
             )
+        }
+    }
+}
+
+@Composable
+fun ColiseumHeroPickerDialog(
+    slotIndex: Int,
+    availableHeroes: List<HeroCard>,
+    artifacts: List<Artifact>,
+    currentSlotHeroId: String? = null,
+    titleText: String = tr("Выбор в слот ${slotIndex + 1}", "Pick for Slot ${slotIndex + 1}"),
+    emptyText: String = tr(
+        "Нет свободных открытых героинь. Очистите другой слот, чтобы переставить карту.",
+        "No available unlocked heroines. Clear another slot to rearrange your deck."
+    ),
+    showClearSlotButton: Boolean = false,
+    onClearSlot: () -> Unit = {},
+    onSelectHero: (HeroCard) -> Unit,
+    onDismiss: () -> Unit,
+    dialogTestTag: String = "coliseum_picker_dialog"
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = GameSurfaceDark,
+            border = BorderStroke(1.5.dp, GameGold),
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 440.dp)
+                .heightIn(max = 580.dp)
+                .testTag(dialogTestTag)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = titleText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GameGoldLight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = tr("Закрыть", "Close"),
+                            tint = Color(0xFFAFA2C6)
+                        )
+                    }
+                }
+
+                if (slotIndex in 2..3) {
+                    Text(
+                        text = tr(
+                            "🏹 Задний ряд: только Дальний или Смешанный бой",
+                            "🏹 Back row: Ranged or Hybrid heroines only"
+                        ),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StatAtkBlue
+                    )
+                }
+
+                if (showClearSlotButton && currentSlotHeroId != null) {
+                    OutlinedButton(
+                        onClick = onClearSlot,
+                        border = BorderStroke(1.dp, Color(0xFFEF5350)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8A80)),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 42.dp)
+                            .testTag("coliseum_clear_slot_button")
+                    ) {
+                        Text(
+                            text = tr("Убрать карту из слота", "Clear Slot"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (availableHeroes.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = emptyText,
+                            fontSize = 12.sp,
+                            color = Color(0xFFAFA2C6),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                    ) {
+                        items(availableHeroes, key = { it.id }) { hero ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                HeroCardItem(
+                                    hero = hero,
+                                    allArtifacts = artifacts,
+                                    isSelectedInDeck = currentSlotHeroId == hero.id,
+                                    showUpgradeIndicator = false,
+                                    onClick = { onSelectHero(hero) },
+                                    modifier = Modifier
+                                        .widthIn(max = 152.dp)
+                                        .fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

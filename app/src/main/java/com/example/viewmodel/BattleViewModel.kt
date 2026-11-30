@@ -50,6 +50,7 @@ class BattleViewModel : ViewModel() {
         rewardGold: Int,
         rewardGems: Int,
         rewardExp: Int,
+        rewardTrophies: Int = 28,
         rewardArtifact: Artifact? = null,
         campaignChapter: Int = 1,
         battleBgRes: Int = com.example.R.drawable.bg_brunhilde,
@@ -62,6 +63,8 @@ class BattleViewModel : ViewModel() {
         coliseumBattleNumber: Int = 0,
         coliseumAccumulatedGold: Int = 0,
         coliseumAccumulatedGems: Int = 0,
+        coliseumReserveCount: Int = 0,
+        coliseumUsedHeroIds: Set<String> = emptySet(),
         isTower: Boolean = false,
         towerFloor: Int = 0,
         towerRuleLabel: String? = null,
@@ -98,6 +101,7 @@ class BattleViewModel : ViewModel() {
             rewardGold = rewardGold,
             rewardGems = rewardGems,
             rewardExp = rewardExp,
+            rewardTrophies = rewardTrophies,
             rewardArtifact = rewardArtifact,
             battleBgRes = battleBgRes,
             playerTeamMana = initialPlayerMana,
@@ -113,11 +117,72 @@ class BattleViewModel : ViewModel() {
             coliseumBattleNumber = coliseumBattleNumber,
             coliseumAccumulatedGold = coliseumAccumulatedGold,
             coliseumAccumulatedGems = coliseumAccumulatedGems,
+            coliseumReserveCount = coliseumReserveCount,
+            coliseumUsedHeroIds = coliseumUsedHeroIds,
             isTower = isTower,
             towerFloor = towerFloor,
             towerRuleLabel = towerRuleLabel,
             isBoss = isBoss
         )
+    }
+
+    internal fun isFirstTurnActionCapReached(state: BattleState, isPlayerSide: Boolean): Boolean {
+        if (state.round != 1) return false
+        val isFirstMoverSide = (isPlayerSide && state.isPlayerFirstTurn) || (!isPlayerSide && !state.isPlayerFirstTurn)
+        if (!isFirstMoverSide) return false
+        val cards = if (isPlayerSide) state.playerCards else state.enemyCards
+        return cards.count { it.hasActedThisRound } >= 3
+    }
+
+    fun applyColiseumReserveDeployment(slotIndex: Int, newCard: BattleCard): Boolean {
+        val state = _battleState.value ?: return false
+        if (!state.isColiseum || state.phase != BattlePhase.PLAYER_TURN || state.isProcessingRoundEffects) return false
+        if (state.coliseumReserveCount <= 0) return false
+        val existingSlotCard = state.playerCards.firstOrNull { it.slotIndex == slotIndex } ?: return false
+        if (existingSlotCard.isAlive) return false
+        if (slotIndex in 2..3 && newCard.heroType == HeroType.MELEE) return false
+        if (newCard.heroId in state.coliseumUsedHeroIds || state.playerCards.any { it.heroId == newCard.heroId }) return false
+
+        val placedCard = newCard.copy(
+            slotIndex = slotIndex,
+            isPlayer = true,
+            isAlive = true,
+            hasActedThisRound = false
+        )
+        val updatedPlayerCards = state.playerCards.map { card ->
+            if (card.slotIndex == slotIndex) placedCard else card
+        }.sortedBy { it.slotIndex }
+
+        val updatedUsedIds = state.coliseumUsedHeroIds + placedCard.heroId
+        val nextSelectedSlot = when {
+            isFirstTurnActionCapReached(state, isPlayerSide = true) -> null
+            state.selectedPlayerSlot != null && updatedPlayerCards.any {
+                it.slotIndex == state.selectedPlayerSlot && it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect
+            } -> state.selectedPlayerSlot
+            else -> placedCard.slotIndex
+        }
+
+        val logEntry = BattleActionLog(
+            id = System.nanoTime(),
+            text = tr(
+                "🃏 Из запаса выходит ${placedCard.name}!",
+                "🃏 ${placedCard.localizedName()} enters from the bench!"
+            ),
+            isPlayerAction = true
+        )
+
+        _battleState.update { current ->
+            current?.copy(
+                playerCards = updatedPlayerCards,
+                coliseumReserveCount = (current.coliseumReserveCount - 1).coerceAtLeast(0),
+                coliseumUsedHeroIds = updatedUsedIds,
+                selectedPlayerSlot = nextSelectedSlot,
+                pendingSkillSlot = null,
+                actionLogs = current.actionLogs + logEntry
+            )
+        }
+        hapticTrigger?.invoke(true)
+        return true
     }
 
     fun updateColiseumBattleOutcomeTotals(
@@ -333,6 +398,7 @@ class BattleViewModel : ViewModel() {
     fun selectPlayerSlot(slotIndex: Int) {
         val current = _battleState.value ?: return
         if (current.isProcessingRoundEffects || current.phase != BattlePhase.PLAYER_TURN) return
+        if (isFirstTurnActionCapReached(current, isPlayerSide = true)) return
 
         val pendingSlot = current.pendingSkillSlot
         if (pendingSlot != null) {
@@ -387,6 +453,7 @@ class BattleViewModel : ViewModel() {
     fun executePlayerAttack(targetSlotIndex: Int) {
         val state = _battleState.value ?: return
         if (state.phase != BattlePhase.PLAYER_TURN || state.isProcessingRoundEffects) return
+        if (isFirstTurnActionCapReached(state, isPlayerSide = true)) return
         val selectedSlot = state.selectedPlayerSlot ?: return
         val attacker = state.playerCards.firstOrNull {
             it.slotIndex == selectedSlot && it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect
@@ -405,6 +472,7 @@ class BattleViewModel : ViewModel() {
     fun executePlayerSkill(targetAllySlot: Int? = null) {
         val state = _battleState.value ?: return
         if (state.phase != BattlePhase.PLAYER_TURN || state.isProcessingRoundEffects) return
+        if (isFirstTurnActionCapReached(state, isPlayerSide = true)) return
         val selectedSlot = state.selectedPlayerSlot ?: return
         val attacker = state.playerCards.firstOrNull {
             it.slotIndex == selectedSlot && it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect
@@ -669,7 +737,11 @@ class BattleViewModel : ViewModel() {
         val updatedLogs = state.actionLogs + BattleActionLog(System.currentTimeMillis(), logText, isPlayerAttacker)
 
         val nextPlayerSlot = if (isPlayerAttacker) {
-            state.playerCards.firstOrNull { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }?.slotIndex
+            if (isFirstTurnActionCapReached(state, isPlayerSide = true)) {
+                null
+            } else {
+                state.playerCards.firstOrNull { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }?.slotIndex
+            }
         } else state.selectedPlayerSlot
 
         val hitTargetSlots = targetsToHit.map { it.slotIndex }.filter { it in aliveTargetSlotsBefore }.distinct()
@@ -1309,7 +1381,11 @@ class BattleViewModel : ViewModel() {
         val updatedLogs = state.actionLogs + BattleActionLog(System.currentTimeMillis(), logText, isPlayerAttacker)
 
         val nextPlayerSlot = if (isPlayerAttacker) {
-            state.playerCards.firstOrNull { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }?.slotIndex
+            if (isFirstTurnActionCapReached(state, isPlayerSide = true)) {
+                null
+            } else {
+                state.playerCards.firstOrNull { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }?.slotIndex
+            }
         } else state.selectedPlayerSlot
 
         val hitSlots = newCombatTexts
@@ -1401,7 +1477,8 @@ class BattleViewModel : ViewModel() {
             return
         }
 
-        val playerCanAct = state.playerCards.any { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }
+        val firstTurnCapReached = isFirstTurnActionCapReached(state, isPlayerSide = true)
+        val playerCanAct = !firstTurnCapReached && state.playerCards.any { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }
         if (!playerCanAct && state.phase == BattlePhase.PLAYER_TURN) {
             // Player's turn ends: decrement skip-turn counters on player cards that skipped this turn
             state.playerCards.forEach { card ->
@@ -1409,6 +1486,18 @@ class BattleViewModel : ViewModel() {
                     decrementSkipTurnStatuses(card)
                 }
             }
+            val capNoticeLog = if (firstTurnCapReached && state.playerCards.any { it.isAlive && !it.hasActedThisRound }) {
+                listOf(
+                    BattleActionLog(
+                        id = System.nanoTime(),
+                        text = tr(
+                            "⏱️ Первый ход: сходили 3 карты из 4 — ход переходит врагу!",
+                            "⏱️ First turn: 3 of 4 cards acted — passing turn!"
+                        ),
+                        isPlayerAction = true
+                    )
+                )
+            } else emptyList()
             _battleState.update { current ->
                 if (current == null) null
                 else if (!current.isPlayerFirstTurn) {
@@ -1419,12 +1508,14 @@ class BattleViewModel : ViewModel() {
                         phase = BattlePhase.ENEMY_TURN,
                         playerTeamMana = (current.playerTeamMana + 1).coerceAtMost(current.playerMaxMana),
                         enemyTeamMana = (current.enemyTeamMana + 1).coerceAtMost(current.enemyMaxMana),
-                        selectedPlayerSlot = null
+                        selectedPlayerSlot = null,
+                        actionLogs = current.actionLogs + capNoticeLog
                     )
                 } else {
                     current.copy(
                         phase = BattlePhase.ENEMY_TURN,
-                        selectedPlayerSlot = null
+                        selectedPlayerSlot = null,
+                        actionLogs = current.actionLogs + capNoticeLog
                     )
                 }
             }
@@ -1460,12 +1551,18 @@ class BattleViewModel : ViewModel() {
             }
 
             val state = _battleState.value ?: return@launch
-            val aliveEnemies = state.enemyCards.filter { it.isAlive }
+            val isEnemyFirstTurnRound1 = state.round == 1 && !state.isPlayerFirstTurn
+            val aliveEnemies = if (isEnemyFirstTurnRound1) {
+                state.enemyCards.filter { it.isAlive }.shuffled().take(3)
+            } else {
+                state.enemyCards.filter { it.isAlive }
+            }
 
             for (enemy in aliveEnemies) {
                 val currentState = _battleState.value ?: break
                 if (currentState.isBattleOver() || currentState.phase == BattlePhase.DEFEAT || currentState.phase == BattlePhase.VICTORY) break
                 if (currentState.playerCards.none { it.isAlive }) break
+                if (isFirstTurnActionCapReached(currentState, isPlayerSide = false)) break
                 if (!enemy.isAlive || enemy.hasActedThisRound) continue
 
                 // Skip-turn check: Frozen / Blinded / Charmed / Stunned enemy cards skip this turn
@@ -1603,6 +1700,7 @@ class BattleViewModel : ViewModel() {
             while (_battleState.value?.isAutoBattle == true && _battleState.value?.phase == BattlePhase.PLAYER_TURN) {
                 val state = _battleState.value ?: break
                 if (state.isBattleOver() || state.phase == BattlePhase.DEFEAT || state.phase == BattlePhase.VICTORY) break
+                if (isFirstTurnActionCapReached(state, isPlayerSide = true)) break
                 if (state.isProcessingRoundEffects) {
                     delay(100)
                     continue
@@ -1654,6 +1752,7 @@ class BattleViewModel : ViewModel() {
         initialPlayerMana: Int = 1,
         initialEnemyMana: Int = 1,
         isBoss: Boolean = false,
+        isCareerRaid: Boolean = true,
         onBattleEnd: (isVictory: Boolean, state: BattleState) -> Unit
     ) {
         enemyTurnJob?.cancel()
@@ -1681,7 +1780,7 @@ class BattleViewModel : ViewModel() {
             actionLogs = listOf(
                 BattleActionLog(
                     id = System.currentTimeMillis(),
-                    text = tr("⚡ Автобой Карьеры запущен!", "⚡ Career Auto-Battle started!"),
+                    text = tr("⚡ Рейд Карьеры запущен!", "⚡ Career Raid started!"),
                     isPlayerAction = true
                 )
             ),
@@ -1691,7 +1790,8 @@ class BattleViewModel : ViewModel() {
             isPlayerFirstTurn = true,
             campaignStageId = campaignStageId,
             isBoss = isBoss,
-            isAutoBattle = true
+            isAutoBattle = true,
+            isCareerRaid = isCareerRaid
         )
 
         val maxRounds = 100
@@ -1704,6 +1804,7 @@ class BattleViewModel : ViewModel() {
             for (card in state.playerCards) {
                 val cur = _battleState.value ?: break
                 if (cur.enemyCards.none { it.isAlive } || cur.playerCards.none { it.isAlive }) break
+                if (isFirstTurnActionCapReached(cur, isPlayerSide = true)) break
                 if (!card.isAlive || card.hasActedThisRound) continue
 
                 if (card.hasSkipTurnEffect) {
@@ -1753,6 +1854,7 @@ class BattleViewModel : ViewModel() {
             for (enemy in enemyTurnState.enemyCards) {
                 val cur = _battleState.value ?: break
                 if (cur.playerCards.none { it.isAlive } || cur.enemyCards.none { it.isAlive }) break
+                if (isFirstTurnActionCapReached(cur, isPlayerSide = false)) break
                 if (!enemy.isAlive || enemy.hasActedThisRound) continue
 
                 if (enemy.hasSkipTurnEffect) {

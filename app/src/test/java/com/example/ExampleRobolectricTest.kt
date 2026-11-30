@@ -1907,16 +1907,21 @@ class ExampleRobolectricTest {
             assertEquals("1-1 Morgana's Cottage", stage101.localizedTitle())
 
             gameVm.startCampaignBattle(stage101)
+            gameVm.setBattleSpeed(100f)
             val initialState = gameVm.battleState.value
             assertNotNull(initialState)
             assertEquals(101, initialState?.campaignStageId)
             assertEquals("1-1 Morgana's Cottage", initialState?.enemyName)
 
-            // Execute player attacks until all enemies in stage 101 are defeated
+            // Execute player attacks across Round 1 (3-card first turn) and Round 2 until stage 101 enemies are defeated
             var safety = 0
-            while (gameVm.battleState.value?.phase == BattlePhase.PLAYER_TURN && safety < 10) {
+            while (gameVm.battleState.value?.phase !in listOf(BattlePhase.VICTORY, BattlePhase.DEFEAT) && safety < 40) {
                 safety++
-                val s = gameVm.battleState.value!!
+                val s = gameVm.battleState.value ?: break
+                if (s.phase == BattlePhase.ENEMY_TURN || s.isProcessingRoundEffects) {
+                    org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    continue
+                }
                 val attacker = s.playerCards.firstOrNull { it.slotIndex == s.selectedPlayerSlot && it.isAlive && !it.hasActedThisRound }
                     ?: s.playerCards.firstOrNull { it.isAlive && !it.hasActedThisRound }
                     ?: break
@@ -2331,10 +2336,12 @@ class ExampleRobolectricTest {
             val vm = GameViewModel(app)
             val (deckAtk, deckHp) = vm.calculatePlayerDeckTotals()
             val bots = vm.arenaBots.value
-            assertEquals("Arena must have 3 regular bots + 1 Hard Boss bot", 4, bots.size)
+            assertEquals("Arena must have 2 weaker bots + 3 regular bots + 1 Hard Boss bot", 6, bots.size)
 
-            val regularBots = bots.filter { !it.isHardChallenge }
+            val weakerBots = bots.filter { it.rankModifierPercent < 0 }
+            val regularBots = bots.filter { !it.isHardChallenge && it.rankModifierPercent == 0 }
             val hardBots = bots.filter { it.isHardChallenge }
+            assertEquals(2, weakerBots.size)
             assertEquals(3, regularBots.size)
             assertEquals(1, hardBots.size)
 
@@ -2373,7 +2380,7 @@ class ExampleRobolectricTest {
             val prevBotNames = vm.arenaBots.value
             vm.exitBattle()
             assertNull(vm.battleState.value)
-            assertEquals(4, vm.arenaBots.value.size)
+            assertEquals(6, vm.arenaBots.value.size)
             assertNotSame(prevBotNames, vm.arenaBots.value)
         } finally {
             prefs.edit().clear().commit()
@@ -2626,11 +2633,11 @@ class ExampleRobolectricTest {
             // Verify updated repository scaling & currency reward formulas
             assertEquals(0.30, repo.calculateColiseumScalingMultiplier(1), 0.001)
             assertEquals(0.45, repo.calculateColiseumScalingMultiplier(2), 0.001)
-            assertEquals(0.70, repo.calculateColiseumScalingMultiplier(3), 0.001)
-            assertEquals(0.85, repo.calculateColiseumScalingMultiplier(4), 0.001)
-            assertEquals(1.00, repo.calculateColiseumScalingMultiplier(5), 0.001)
-            assertEquals(1.15, repo.calculateColiseumScalingMultiplier(6), 0.001)
-            assertEquals(1.30, repo.calculateColiseumScalingMultiplier(7), 0.001)
+            assertEquals(0.60, repo.calculateColiseumScalingMultiplier(3), 0.001)
+            assertEquals(0.75, repo.calculateColiseumScalingMultiplier(4), 0.001)
+            assertEquals(0.90, repo.calculateColiseumScalingMultiplier(5), 0.001)
+            assertEquals(1.00, repo.calculateColiseumScalingMultiplier(6), 0.001)
+            assertEquals(1.10, repo.calculateColiseumScalingMultiplier(7), 0.001)
 
             assertEquals(100 to 10, repo.calculateColiseumRewards(1))
             assertEquals(250 to 20, repo.calculateColiseumRewards(2))
@@ -2724,7 +2731,7 @@ class ExampleRobolectricTest {
             vm.continueColiseumAfterVictory()
             val offer = vm.coliseumMilestoneBonusOffer.value!!
             assertEquals(3, offer.completedBattleNumber)
-            assertEquals(20, offer.healPercent)
+            assertEquals(50, offer.healPercent)
             assertEquals(35, offer.revivePercent)
             assertEquals(1, offer.deadCards.size)
 
@@ -5289,15 +5296,47 @@ class ExampleRobolectricTest {
             assertTrue(vmStrong.getCareerAutoBattleCooldownRemainingMs(before2h) > 0L)
             assertFalse(vmStrong.startCampaignAutoBattle(st101, nowMs = before2h))
 
-            // Succeeds at t0 + 2 hours -> immediate VICTORY + rewards
-            val after2h = t0 + CAREER_AUTO_BATTLE_COOLDOWN_MS
-            assertEquals(0L, vmStrong.getCareerAutoBattleCooldownRemainingMs(after2h))
+            // Succeeds at t0 + 2 hours -> immediate VICTORY + 100% first-clear rewards (even at clearCount > 10)
+            val after2h = t0 + CAREER_RAID_COOLDOWN_MS
+            assertEquals(0L, vmStrong.getCareerRaidCooldownRemainingMs(after2h))
+            val raidPayout = calculateCareerStagePayout(st101, isRaid = true)
+            assertEquals(st101.rewardGold, raidPayout.gold)
+            assertEquals(st101.rewardGems, raidPayout.gems)
+            assertEquals(st101.rewardExp, raidPayout.exp)
+            assertEquals(5, raidPayout.shards)
+            assertFalse(raidPayout.isReducedTier)
+
             val goldBefore = vmStrong.playerProfile.value.gold
-            assertTrue(vmStrong.startCampaignAutoBattle(st101, nowMs = after2h))
-            assertEquals(BattlePhase.VICTORY, vmStrong.battleState.value?.phase)
-            assertTrue(vmStrong.playerProfile.value.gold > goldBefore)
+            val gemsBefore = vmStrong.playerProfile.value.gems
+            assertTrue(vmStrong.startCampaignRaid(st101, nowMs = after2h))
+            val raidState = vmStrong.battleState.value!!
+            assertEquals(BattlePhase.VICTORY, raidState.phase)
+            assertTrue(raidState.isCareerRaid)
+            assertEquals(st101.rewardGold, raidState.rewardGold)
+            assertEquals(st101.rewardGems, raidState.rewardGems)
+            assertEquals(st101.rewardExp, raidState.rewardExp)
+            assertEquals(goldBefore + st101.rewardGold, vmStrong.playerProfile.value.gold)
+            assertEquals(gemsBefore + st101.rewardGems, vmStrong.playerProfile.value.gems)
             assertEquals(12, repo.loadCampaignClearCounts()[101])
             vmStrong.exitBattle()
+
+            // Verify Raid awards full 5 shards (not 1) on shard stage 101 even when clearCount = 11
+            val shardTestHeroes = repo.getInitialHeroCards().map {
+                when (it.id) {
+                    "brunhilde" -> it.copy(isUnlocked = true, level = 1, shards = 0, baseAtk = 150, baseHp = 500)
+                    "olga", "berta", "witch" -> it.copy(isUnlocked = true, level = it.maxUpgradeLevel(), baseAtk = 150, baseHp = 500)
+                    else -> it
+                }
+            }
+            repo.saveHeroesState(shardTestHeroes)
+            repo.saveCampaignClearCounts(mapOf(101 to 11))
+            val vmShardRaid = GameViewModel(app)
+            val st101Shard = vmShardRaid.campaignChapters.value.flatMap { it.stages }.first { it.id == 101 }
+            val after4h = after2h + CAREER_RAID_COOLDOWN_MS
+            assertTrue(vmShardRaid.startCampaignRaid(st101Shard, nowMs = after4h))
+            assertEquals(BattlePhase.VICTORY, vmShardRaid.battleState.value?.phase)
+            assertEquals(5, vmShardRaid.allHeroes.value.first { it.id == "brunhilde" }.shards)
+            vmShardRaid.exitBattle()
 
             // JSON export/import preserves lastCareerAutoBattleTimestamp
             val exported = vmStrong.exportSaveToJson()
@@ -5326,11 +5365,11 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.5.1", raw.contains("\"versionName\": \"1.5.1\""))
-                assertTrue("version.json must target plump_heroes_1_5_1.apk", raw.contains("plump_heroes_1_5_1.apk"))
+                assertTrue("version.json must target 1.5.2", raw.contains("\"versionName\": \"1.5.2\""))
+                assertTrue("version.json must target plump_heroes_1_5_2.apk", raw.contains("plump_heroes_1_5_2.apk"))
                 assertTrue(
-                    "version.json must include exact v1.5.1 changelog",
-                    raw.contains("Исправление ошибок у новой девушки, новые мелодии и прочие небольшие доработки.")
+                    "version.json must include exact v1.5.2 changelog",
+                    raw.contains("исправлена механика первого хода и упрощено прохождение Колизея.")
                 )
                 secretNames.forEach { secret ->
                     assertFalse("version.json must not mention $secret", raw.contains(secret, ignoreCase = true))
@@ -5761,6 +5800,287 @@ class ExampleRobolectricTest {
             assertTrue("Menu alt theme (loop >= 5) must produce audible non-clipping audio (peak=$menuAltPeak)", menuAltPeak in 3001..32699)
         } finally {
             com.example.audio.GameAudioManager.resetForTesting(muted = false)
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun `v1_5_2 Round-1 first mover acts with only 3 of 4 cards while second mover and Round 2 act with 4 cards`() {
+        val bvm = BattleViewModel()
+        fun mkPlayer(slot: Int, type: HeroType) = BattleCard(
+            heroId = "p$slot", name = "P$slot", title = "", heroType = type, rarity = CardRarity.BASIC,
+            element = Element.STEEL, imageRes = R.drawable.hero_brunhilde, slotIndex = slot, isPlayer = true,
+            level = 1, maxHp = 300, currentHp = 300, maxArmor = 0, currentArmor = 0, atk = 10
+        )
+        fun mkEnemy(slot: Int, type: HeroType) = BattleCard(
+            heroId = "e$slot", name = "E$slot", title = "", heroType = type, rarity = CardRarity.BASIC,
+            element = Element.STEEL, imageRes = R.drawable.hero_olga, slotIndex = slot, isPlayer = false,
+            level = 1, maxHp = 400, currentHp = 400, maxArmor = 0, currentArmor = 0, atk = 5
+        )
+
+        val pCards = listOf(
+            mkPlayer(0, HeroType.MELEE),
+            mkPlayer(1, HeroType.MELEE),
+            mkPlayer(2, HeroType.RANGED),
+            mkPlayer(3, HeroType.RANGED)
+        )
+        val eCards = listOf(
+            mkEnemy(0, HeroType.MELEE),
+            mkEnemy(1, HeroType.MELEE),
+            mkEnemy(2, HeroType.RANGED),
+            mkEnemy(3, HeroType.RANGED)
+        )
+
+        bvm.startBattle(
+            playerCards = pCards,
+            enemyCards = eCards,
+            enemyName = "Тест",
+            enemyTitle = "",
+            isArena = false,
+            rewardGold = 0,
+            rewardGems = 0,
+            rewardExp = 0
+        ) { _, _ -> }
+
+        val s0 = bvm.battleState.value!!
+        assertEquals(1, s0.round)
+        assertTrue(s0.isPlayerFirstTurn)
+        assertEquals(BattlePhase.PLAYER_TURN, s0.phase)
+        assertFalse(bvm.isFirstTurnActionCapReached(s0, isPlayerSide = true))
+
+        // Player acts with slots 0, 1, 2 (3 cards out of 4)
+        bvm.executePlayerAttack(0)
+        assertEquals(BattlePhase.PLAYER_TURN, bvm.battleState.value!!.phase)
+        bvm.executePlayerAttack(1)
+        assertEquals(BattlePhase.PLAYER_TURN, bvm.battleState.value!!.phase)
+        bvm.executePlayerAttack(2)
+
+        // Immediately after 3rd card acts, turn automatically passes to ENEMY_TURN
+        val after3 = bvm.battleState.value!!
+        assertEquals(BattlePhase.ENEMY_TURN, after3.phase)
+        assertNull(after3.selectedPlayerSlot)
+        assertFalse("4th player card must NOT have acted on Round 1 first turn", pCards[3].hasActedThisRound)
+
+        // Trying to select/attack with 4th card after cap fails
+        bvm.selectPlayerSlot(3)
+        assertNull(bvm.battleState.value!!.selectedPlayerSlot)
+
+        // In Round 2, first-turn cap no longer applies even with 3 acted cards
+        pCards.forEach { it.hasActedThisRound = false }
+        val round2State = after3.copy(round = 2, phase = BattlePhase.PLAYER_TURN)
+        pCards[0].hasActedThisRound = true
+        pCards[1].hasActedThisRound = true
+        pCards[2].hasActedThisRound = true
+        assertFalse("Round 2 allows all 4 cards to act", bvm.isFirstTurnActionCapReached(round2State, isPlayerSide = true))
+
+        // Verify second-mover in Round 1 (player when isPlayerFirstTurn == false) is NOT capped at 3
+        val round1SecondMover = round2State.copy(round = 1, isPlayerFirstTurn = false, phase = BattlePhase.PLAYER_TURN)
+        assertFalse("Round 1 second-mover gets all 4 cards", bvm.isFirstTurnActionCapReached(round1SecondMover, isPlayerSide = true))
+        assertTrue("Round 1 first-mover enemy IS capped once 3 enemies act", run {
+            eCards.take(3).forEach { it.hasActedThisRound = true }
+            bvm.isFirstTurnActionCapReached(round1SecondMover, isPlayerSide = false)
+        })
+    }
+
+    @Test
+    fun `v1_5_2 Coliseum Variant 1 scaling, 50-65pct heal, and Variant 3 bench reserve with back-row melee restriction`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = GameDataRepository(app)
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            // 1. Variant 1: softer scaling & level cushion above Lv 4
+            assertEquals(0.60, repo.calculateColiseumScalingMultiplier(3), 0.001)
+            assertEquals(0.75, repo.calculateColiseumScalingMultiplier(4), 0.001)
+            assertEquals(0.90, repo.calculateColiseumScalingMultiplier(5), 0.001)
+            assertEquals(1.00, repo.calculateColiseumScalingMultiplier(6), 0.001)
+            assertEquals(1.10, repo.calculateColiseumScalingMultiplier(7), 0.001)
+
+            val lowLvlOpp = repo.generateColiseumOpponent(4, playerDeckAtk = 100, playerDeckHp = 400, avgHeroLevel = 4, secretSpawnRoll = 99)
+            val highLvlOpp = repo.generateColiseumOpponent(4, playerDeckAtk = 100, playerDeckHp = 400, avgHeroLevel = 10, secretSpawnRoll = 99)
+            assertTrue(
+                "Higher avg hero level (${highLvlOpp.targetTotalAtk}) gets progression cushion over Lv4 (${lowLvlOpp.targetTotalAtk})",
+                highLvlOpp.targetTotalAtk < lowLvlOpp.targetTotalAtk && highLvlOpp.targetTotalHp < lowLvlOpp.targetTotalHp
+            )
+
+            // 2. Setup Coliseum run with spare unlocked heroines (including Melee Alisa and Ranged/Hybrid Eva/Leya/Isolda)
+            val heroes = repo.getInitialHeroCards().map { hero ->
+                when (hero.id) {
+                    "brunhilde", "olga", "berta", "witch", "alisa", "isolda", "leya" ->
+                        hero.copy(isUnlocked = true, level = 8, baseAtk = 60, baseHp = 240, baseArmor = 30)
+                    else -> hero
+                }
+            }
+            repo.saveHeroesState(heroes)
+            val t0 = System.currentTimeMillis()
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "BenchMaster",
+                    level = 10,
+                    gold = 1000,
+                    gems = 100,
+                    maxSeenTimestamp = t0,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    isColiseumTutorialCompleted = true
+                )
+            )
+            val vm = GameViewModel(app)
+            vm.openColiseumScreen(nowMs = t0)
+            vm.assignHeroToColiseumSlot(0, "brunhilde")
+            vm.assignHeroToColiseumSlot(1, "olga")
+            vm.assignHeroToColiseumSlot(2, "berta")
+            vm.assignHeroToColiseumSlot(3, "witch")
+            vm.startColiseumRunAndPreviewFirstBattle()
+
+            fun winWaveAndContinue(killBackSlot2: Boolean = false) {
+                val bState = vm.battleState.value!!
+                if (killBackSlot2) {
+                    bState.playerCards.first { it.slotIndex == 2 }.apply {
+                        currentHp = 0
+                        isAlive = false
+                    }
+                }
+                bState.enemyCards.drop(1).forEach { e ->
+                    e.currentHp = 0
+                    e.isAlive = false
+                }
+                bState.enemyCards.first().apply {
+                    currentHp = 1
+                    currentArmor = 0
+                }
+                vm.selectPlayerSlot(0)
+                vm.executePlayerAttack(0)
+                assertEquals(BattlePhase.VICTORY, vm.battleState.value?.phase)
+                vm.continueColiseumAfterVictory()
+            }
+
+            // Advance Battles 1..3 -> Milestone offer shows 50% heal & available bench options
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0)
+            winWaveAndContinue()
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0 + 1000L)
+            winWaveAndContinue()
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0 + 2000L)
+            winWaveAndContinue(killBackSlot2 = true)
+
+            val offer3 = vm.coliseumMilestoneBonusOffer.value!!
+            assertEquals(50, offer3.healPercent)
+            assertTrue("Spare bench heroines must be available", offer3.availableBenchCount >= 3)
+
+            // Pick "+1 Reserve Card" milestone option -> transitions to Battle 4 with reserve = 1
+            vm.applyColiseumMilestoneReserve()
+            assertNull(vm.coliseumMilestoneBonusOffer.value)
+            assertEquals(1, vm.coliseumRunState.value?.reserveSubstitutionsAvailable)
+
+            // Start Battle 4: Slot 2 (Berta, Back Row) is dead and Reserve = 1
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0 + 3000L)
+            val b4 = vm.battleState.value!!
+            assertEquals(1, b4.coliseumReserveCount)
+            assertFalse(b4.playerCards.first { it.slotIndex == 2 }.isAlive)
+
+            // Back row slot 2 bench list MUST exclude Melee (alisa) and already-used deck heroes, while including Isolda/Leya
+            val backBench = vm.getEligibleColiseumBenchHeroes(2)
+            assertFalse("Back row bench must NOT offer Melee hero (alisa)", backBench.any { it.heroType == HeroType.MELEE })
+            assertFalse("Back row bench must NOT offer already used heroes", backBench.any { it.id in setOf("brunhilde", "olga", "berta", "witch") })
+            assertTrue("Back row bench must offer unlocked Ranged/Hybrid (isolda/leya)", backBench.any { it.id == "isolda" } && backBench.any { it.id == "leya" })
+
+            // Front row slot (if dead) WOULD allow Melee (alisa), and placing Melee in back row is rejected
+            assertFalse("Cannot deploy Melee hero into back row slot 2", vm.deployColiseumReserveHero(2, "alisa"))
+            assertEquals(1, vm.battleState.value!!.coliseumReserveCount)
+
+            // Deploy Isolda (Ranged) into fallen slot 2 during player turn
+            assertTrue(vm.deployColiseumReserveHero(2, "isolda"))
+            val afterDeploy = vm.battleState.value!!
+            assertEquals(0, afterDeploy.coliseumReserveCount)
+            val deployedSlot2 = afterDeploy.playerCards.first { it.slotIndex == 2 }
+            assertEquals("isolda", deployedSlot2.heroId)
+            assertTrue(deployedSlot2.isAlive)
+            assertEquals(deployedSlot2.maxHp, deployedSlot2.currentHp)
+            assertTrue("Isolda added to usedHeroIds", "isolda" in afterDeploy.coliseumUsedHeroIds)
+            assertTrue("Berta remains in usedHeroIds", "berta" in afterDeploy.coliseumUsedHeroIds)
+
+            // Win Battles 4, 5, 6 -> Isolda carries forward AND Battle 6 Milestone offers 65% heal
+            winWaveAndContinue()
+            assertEquals("isolda", vm.coliseumRunState.value!!.playerCards.first { it.slotIndex == 2 }.heroId)
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0 + 4000L)
+            winWaveAndContinue()
+            vm.confirmStartPreviewedColiseumBattle(nowMs = t0 + 5000L)
+            winWaveAndContinue()
+
+            val offer6 = vm.coliseumMilestoneBonusOffer.value!!
+            assertEquals(65, offer6.healPercent)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun `v1_5_2 Arena adds -30pct and -15pct weaker bots with proportionally lower rewards`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = GameDataRepository(app)
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "ArenaRanker",
+                    level = 8,
+                    trophies = 1000,
+                    arenaKeys = 5,
+                    activeDeckHeroIds = listOf("brunhilde", "olga", "berta", "witch"),
+                    isTutorialCompleted = true,
+                    isStoryRead = true
+                )
+            )
+            val vm = GameViewModel(app)
+            val (deckAtk, deckHp) = vm.calculatePlayerDeckTotals()
+            val bots = vm.arenaBots.value
+            assertEquals(6, bots.size)
+
+            val weak30 = bots.first { it.rankModifierPercent == -30 }
+            val weak15 = bots.first { it.rankModifierPercent == -15 }
+            val regular0 = bots.first { !it.isHardChallenge && it.rankModifierPercent == 0 }
+
+            // Weak -30%: 70% rating, 70% ATK/HP, lower gold/gems/exp/trophies
+            assertEquals(700, weak30.rating)
+            assertEquals(kotlin.math.ceil(deckAtk * 0.70).toInt(), weak30.targetTotalAtk)
+            assertEquals(kotlin.math.ceil(deckHp * 0.70).toInt(), weak30.targetTotalHp)
+            assertEquals(18, weak30.rewardGems)
+            assertEquals(42, weak30.rewardExp)
+            assertEquals(20, weak30.rewardTrophies)
+            assertTrue(weak30.rewardGold!! < regular0.rewardGold!!)
+
+            // Weak -15%: 85% rating, 85% ATK/HP, lower gold/gems/exp/trophies
+            assertEquals(850, weak15.rating)
+            assertEquals(kotlin.math.ceil(deckAtk * 0.85).toInt(), weak15.targetTotalAtk)
+            assertEquals(kotlin.math.ceil(deckHp * 0.85).toInt(), weak15.targetTotalHp)
+            assertEquals(21, weak15.rewardGems)
+            assertEquals(51, weak15.rewardExp)
+            assertEquals(24, weak15.rewardTrophies)
+            assertTrue(weak15.rewardGold!! < regular0.rewardGold!!)
+            assertTrue(weak30.rewardGold!! < weak15.rewardGold!!)
+
+            // Winning against -30% bot awards its reduced 20 trophies instead of 28
+            vm.startArenaBattle(weak30)
+            vm.setBattleSpeed(100f)
+            val battle = vm.battleState.value!!
+            assertEquals(20, battle.rewardTrophies)
+            battle.enemyCards.drop(1).forEach { it.currentHp = 0; it.isAlive = false }
+            battle.enemyCards.first().apply { currentHp = 1; currentArmor = 0 }
+            vm.dismissArenaFirstTurnModal()
+            var waitGuard = 0
+            while (vm.battleState.value?.let { it.phase == BattlePhase.ENEMY_TURN || it.isProcessingRoundEffects } == true && waitGuard < 40) {
+                waitGuard++
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+            val readyPlayer = vm.battleState.value!!.playerCards.first { it.isAlive && !it.hasActedThisRound && !it.hasSkipTurnEffect }
+            vm.selectPlayerSlot(readyPlayer.slotIndex)
+            vm.executePlayerAttack(0)
+            assertEquals(BattlePhase.VICTORY, vm.battleState.value?.phase)
+            assertEquals(1020, vm.playerProfile.value.trophies)
+        } finally {
             prefs.edit().clear().commit()
         }
     }

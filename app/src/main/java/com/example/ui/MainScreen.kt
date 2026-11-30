@@ -206,7 +206,10 @@ fun MainScreen(viewModel: GameViewModel) {
             onSurrender = { viewModel.surrenderBattle() },
             onDismissFirstTurnModal = { viewModel.dismissArenaFirstTurnModal() },
             onClaimColiseumPrize = { viewModel.claimColiseumPrizeAndExit() },
-            onContinueColiseum = { viewModel.continueColiseumAfterVictory() }
+            onContinueColiseum = { viewModel.continueColiseumAfterVictory() },
+            allHeroes = allHeroes,
+            allArtifacts = inventoryArtifacts,
+            onDeployColiseumReserve = { slot, heroId -> viewModel.deployColiseumReserveHero(slot, heroId) }
         )
         return
     }
@@ -236,6 +239,7 @@ fun MainScreen(viewModel: GameViewModel) {
                 onApplyMilestoneHeal = { viewModel.applyColiseumMilestoneHeal() },
                 onApplyMilestoneRevive = { slot -> viewModel.applyColiseumMilestoneRevive(slot) },
                 onApplyMilestoneMana = { viewModel.applyColiseumMilestoneMana() },
+                onApplyMilestoneReserve = { viewModel.applyColiseumMilestoneReserve() },
                 onCompleteTutorial = { viewModel.completeColiseumTutorial() }
             )
 
@@ -1070,8 +1074,8 @@ fun MainScreen(viewModel: GameViewModel) {
                             )
                             Text(
                                 text = tr(
-                                    "Выберите обычный поединок или мгновенный расчёт боя текущей колодой в фоне.",
-                                    "Choose a manual duel or an instant background battle calculated with your current deck."
+                                    "Выберите обычный поединок или мгновенный рейд текущей колодой в фоне (100% наград, как при первом прохождении).",
+                                    "Choose a manual duel or an instant background raid with your current deck (100% rewards, same as first clear)."
                                 ),
                                 fontSize = 12.sp,
                                 color = Color(0xFFD5C8EE),
@@ -1103,7 +1107,7 @@ fun MainScreen(viewModel: GameViewModel) {
                             Button(
                                 onClick = {
                                     autoBattleStagePrompt = null
-                                    viewModel.startCampaignAutoBattle(stage)
+                                    viewModel.startCampaignRaid(stage)
                                 },
                                 enabled = isAutoReady,
                                 colors = ButtonDefaults.buttonColors(
@@ -1119,7 +1123,7 @@ fun MainScreen(viewModel: GameViewModel) {
                                     .testTag("career_mode_auto_button")
                             ) {
                                 Text(
-                                    text = tr("⚡ Автобой", "⚡ Auto-Battle"),
+                                    text = tr("⚡ Рейд", "⚡ Raid"),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -1128,8 +1132,8 @@ fun MainScreen(viewModel: GameViewModel) {
                             if (!isAutoReady) {
                                 Text(
                                     text = tr(
-                                        "Автобой будет доступен через: $cooldownFormatted",
-                                        "Auto-Battle available in: $cooldownFormatted"
+                                        "Рейд будет доступен через: $cooldownFormatted",
+                                        "Raid available in: $cooldownFormatted"
                                     ),
                                     fontSize = 11.sp,
                                     color = Color(0xFFFFB74D),

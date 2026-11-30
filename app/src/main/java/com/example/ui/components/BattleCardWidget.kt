@@ -48,6 +48,7 @@ fun BattleCardWidget(
     attackAnimation: AttackAnimation? = null,
     dotHitTargets: Set<Pair<Boolean, Int>> = emptySet(),
     teamMana: Int = 0,
+    isReserveReplaceable: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (card == null) {
@@ -96,6 +97,7 @@ fun BattleCardWidget(
     val frameColor = getCardFrameColor(card.level)
     val borderStroke = when {
         isTargetHit || isDotHit -> BorderStroke(3.dp, Color(0xFFFF5252))
+        isReserveReplaceable -> BorderStroke(2.5.dp, Color(0xFF4DB6AC))
         isValidTarget && card.isPlayer -> BorderStroke(3.dp, Color(0xFF66BB6A))
         isSelectedAttacker -> BorderStroke(3.dp, GameGold)
         isValidTarget -> BorderStroke(3.dp, Color(0xFFFF1744))
@@ -111,8 +113,11 @@ fun BattleCardWidget(
             .testTag(if (card.isPlayer) "player_slot_${card.slotIndex}" else "enemy_slot_${card.slotIndex}")
             .offset(x = shakeOffsetX, y = lungeOffsetY)
             .size(width = 92.dp, height = 122.dp)
-            .scale(if (isValidTarget) pulseScale else if (isAttacker) 1.08f else 1f)
-            .clickable(enabled = card.isAlive && (!card.isPlayer || !card.hasSkipTurnEffect || isValidTarget), onClick = onClick),
+            .scale(if (isValidTarget || isReserveReplaceable) pulseScale else if (isAttacker) 1.08f else 1f)
+            .clickable(
+                enabled = isReserveReplaceable || (card.isAlive && (!card.isPlayer || !card.hasSkipTurnEffect || isValidTarget)),
+                onClick = onClick
+            ),
         contentAlignment = Alignment.TopCenter
     ) {
         // Main Card Body
@@ -238,20 +243,36 @@ fun BattleCardWidget(
                         .padding(bottom = 9.dp, start = 2.dp, end = 2.dp)
                 )
 
-                // Defeated X overlay
+                // Defeated X overlay (or Bench Replacement callout in Coliseum)
                 if (!card.isAlive) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0x99000000)),
+                            .background(if (isReserveReplaceable) Color(0xAA0A2A27) else Color(0x99000000)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = tr("Повержен", "Defeated"),
-                            tint = Color.Red,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        if (isReserveReplaceable) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xEE00695C),
+                                border = BorderStroke(1.dp, Color(0xFF80CBC4))
+                            ) {
+                                Text(
+                                    text = tr("🃏 Замена", "🃏 Bench"),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = tr("Повержен", "Defeated"),
+                                tint = Color.Red,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                     }
                 }
             }

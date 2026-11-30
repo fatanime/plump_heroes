@@ -648,8 +648,8 @@ fun SettingsScreen(
 
                         Text(
                             text = tr(
-                                "Исправление ошибок у новой девушки, новые мелодии и прочие небольшие доработки.",
-                                "Bug fixes for the new heroine, new music tracks, and other minor improvements."
+                                "исправлена механика первого хода и упрощено прохождение Колизея.",
+                                "Fixed first-turn mechanics and made Coliseum progression easier."
                             ),
                             fontSize = 11.sp,
                             color = Color(0xFFDDD2F0),

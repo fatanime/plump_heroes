@@ -982,6 +982,42 @@ class GameDataRepository(context: Context) {
         val effectivePlayerAtk = if (playerDeckAtk > 0) playerDeckAtk else (baseLevel * 12 + 24)
         val effectivePlayerHp = if (playerDeckHp > 0) playerDeckHp else (baseLevel * 35 + 80)
 
+        fun createWeakerBot(rankReductionPercent: Int): ArenaBot {
+            val scale = (100 - rankReductionPercent) / 100.0
+            val botRating = (playerTrophies * scale).roundToInt()
+                .coerceAtLeast(if (rankReductionPercent >= 30) 30 else 40)
+            val frontTeam = frontRowCandidates.shuffled().take(2)
+            val backTeam = backRowCandidates.shuffled().take(2)
+            val teamIds = frontTeam + backTeam
+            val botLevel = if (rankReductionPercent >= 30) (baseLevel - 1).coerceAtLeast(1) else baseLevel
+            val teamLevels = teamIds.map { botLevel }
+            val chosenHeroId = teamIds.random()
+            val botName = heroNameMap[chosenHeroId] ?: "Героиня"
+            val botTitle = botTitles.random()
+            val baseGold = (350 + (botRating / 3)) * 0.5f
+            return ArenaBot(
+                name = botName,
+                title = botTitle,
+                rating = botRating,
+                avatarRes = R.drawable.app_logo,
+                heroIds = teamIds,
+                heroLevels = teamLevels,
+                targetTotalAtk = kotlin.math.ceil(effectivePlayerAtk * scale).toInt().coerceAtLeast(4),
+                targetTotalHp = kotlin.math.ceil(effectivePlayerHp * scale).toInt().coerceAtLeast(4),
+                isHardChallenge = false,
+                rewardGold = ((baseGold * scale.toFloat()) * lootMult).roundToInt().coerceAtLeast(1),
+                rewardGems = (25 * scale * lootMult).roundToInt().coerceAtLeast(1),
+                rewardExp = (60 * scale * lootMult).roundToInt().coerceAtLeast(1),
+                rewardTrophies = (28 * scale).roundToInt().coerceAtLeast(1),
+                rankModifierPercent = -rankReductionPercent
+            )
+        }
+
+        val weakerBots = listOf(
+            createWeakerBot(30),
+            createWeakerBot(15)
+        )
+
         val regularBots = (0..2).map { index ->
             val ratingOffset = (-20..30).random() + (index * 15)
             val botRating = (playerTrophies + ratingOffset).coerceAtLeast(50)
@@ -1012,7 +1048,9 @@ class GameDataRepository(context: Context) {
                 isHardChallenge = false,
                 rewardGold = scaledRegularGold,
                 rewardGems = (25 * lootMult).roundToInt(),
-                rewardExp = (60 * lootMult).roundToInt()
+                rewardExp = (60 * lootMult).roundToInt(),
+                rewardTrophies = 28,
+                rankModifierPercent = 0
             )
         }
 
@@ -1034,10 +1072,12 @@ class GameDataRepository(context: Context) {
             isHardChallenge = true,
             rewardGold = (500 * lootMult).roundToInt(),
             rewardGems = (30 * lootMult).roundToInt(),
-            rewardExp = (100 * lootMult).roundToInt()
+            rewardExp = (100 * lootMult).roundToInt(),
+            rewardTrophies = 28,
+            rankModifierPercent = 0
         )
 
-        return regularBots + hardBot
+        return weakerBots + regularBots + hardBot
     }
 
     fun calculateColiseumRewards(battleNumber: Int, playerLevel: Int = 1): Pair<Int, Int> {
@@ -1073,10 +1113,11 @@ class GameDataRepository(context: Context) {
         return when (battleNumber.coerceAtLeast(1)) {
             1 -> 0.30 // -70% weaker than player
             2 -> 0.45 // -55% weaker than player
-            3 -> 0.70 // -30% weaker than player
-            4 -> 0.85 // -15% weaker than player
-            5 -> 1.00 // Same level as player
-            else -> 1.00 + (battleNumber - 5) * 0.15 // +15%, +30%, ...
+            3 -> 0.60 // -40% weaker than player
+            4 -> 0.75 // -25% weaker than player
+            5 -> 0.90 // -10% weaker than player
+            6 -> 1.00 // Same level as player
+            else -> 1.00 + (battleNumber - 6) * 0.10 // +10%, +20%, ...
         }
     }
 
@@ -1134,8 +1175,9 @@ class GameDataRepository(context: Context) {
         val effectivePlayerAtk = playerDeckAtk.coerceAtLeast(40)
         val effectivePlayerHp = playerDeckHp.coerceAtLeast(120)
         val mult = calculateColiseumScalingMultiplier(battleNumber)
-        val targetAtk = kotlin.math.ceil(effectivePlayerAtk * mult).toInt().coerceAtLeast(4)
-        val targetHp = kotlin.math.ceil(effectivePlayerHp * mult).toInt().coerceAtLeast(4)
+        val levelAdvantageFactor = (1.0 - (avgHeroLevel - 4).coerceAtLeast(0) * 0.02).coerceAtLeast(0.84)
+        val targetAtk = kotlin.math.ceil(effectivePlayerAtk * mult * levelAdvantageFactor).toInt().coerceAtLeast(4)
+        val targetHp = kotlin.math.ceil(effectivePlayerHp * mult * levelAdvantageFactor).toInt().coerceAtLeast(4)
         val (rewardCoins, rewardGems) = calculateColiseumRewards(battleNumber, playerLevel)
 
         val chosenHeroId = teamIds.random()

@@ -30,7 +30,20 @@ data class CareerStagePayout(
     val isReducedTier: Boolean
 )
 
-fun calculateCareerStagePayout(stage: CampaignStage, baseShards: Int = 5): CareerStagePayout {
+fun calculateCareerStagePayout(
+    stage: CampaignStage,
+    baseShards: Int = 5,
+    isRaid: Boolean = false
+): CareerStagePayout {
+    if (isRaid) {
+        return CareerStagePayout(
+            gold = stage.rewardGold,
+            gems = stage.rewardGems,
+            exp = stage.rewardExp,
+            shards = baseShards,
+            isReducedTier = false
+        )
+    }
     return when {
         stage.clearCount > 10 -> CareerStagePayout(
             gold = (stage.rewardGold * 0.25f).toInt().coerceAtLeast(1),
@@ -82,7 +95,9 @@ data class ArenaBot(
     val isHardChallenge: Boolean = false,
     val rewardGold: Int? = null,
     val rewardGems: Int = 25,
-    val rewardExp: Int = 60
+    val rewardExp: Int = 60,
+    val rewardTrophies: Int = 28,
+    val rankModifierPercent: Int = 0
 )
 
 data class PlayerProfile(
@@ -151,6 +166,13 @@ fun computeCareerAutoBattleCooldownRemainingMs(
     }
 }
 
+const val CAREER_RAID_COOLDOWN_MS = CAREER_AUTO_BATTLE_COOLDOWN_MS
+
+fun computeCareerRaidCooldownRemainingMs(
+    profile: PlayerProfile,
+    nowMs: Long = System.currentTimeMillis()
+): Long = computeCareerAutoBattleCooldownRemainingMs(profile, nowMs)
+
 const val COLISEUM_DAILY_ENTRY_LIMIT = 2
 
 fun formatColiseumCalendarDate(timestampMs: Long): String {
@@ -200,7 +222,9 @@ data class ColiseumRunState(
     val initialDeckHp: Int = 0,
     val avgDeckLevel: Int = 1,
     val playerCards: List<BattleCard> = emptyList(),
-    val bonusStartMana: Int = 0
+    val bonusStartMana: Int = 0,
+    val reserveSubstitutionsAvailable: Int = 0,
+    val usedHeroIds: Set<String> = emptySet()
 )
 
 data class ColiseumBattlePreview(
@@ -217,7 +241,9 @@ data class ColiseumMilestoneBonusOffer(
     val revivePercent: Int,
     val aliveCount: Int,
     val deadCards: List<BattleCard>,
-    val currentBonusStartMana: Int = 0
+    val currentBonusStartMana: Int = 0,
+    val currentReserveSubstitutions: Int = 0,
+    val availableBenchCount: Int = 0
 )
 
 data class LevelUpRewardPopup(

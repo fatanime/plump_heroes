@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "1.5.1",
-  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_5_1.apk",
-  "changelogRu": "Исправление ошибок у новой девушки, новые мелодии и прочие небольшие доработки.",
-  "changelogEn": "Bug fixes for the new heroine, new music tracks, and other minor improvements."
+  "versionCode": 37,
+  "versionName": "1.5.2",
+  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_5_2.apk",
+  "changelogRu": "исправлена механика первого хода и упрощено прохождение Колизея.",
+  "changelogEn": "Fixed first-turn mechanics and made Coliseum progression easier."
 }

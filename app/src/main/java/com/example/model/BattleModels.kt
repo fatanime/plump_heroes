@@ -117,6 +117,7 @@ data class BattleState(
     val rewardGold: Int = 120,
     val rewardGems: Int = 15,
     val rewardExp: Int = 50,
+    val rewardTrophies: Int = 28,
     val rewardCard: HeroCard? = null,
     val rewardArtifact: Artifact? = null,
     val battleBgRes: Int = com.example.R.drawable.bg_brunhilde,
@@ -139,7 +140,10 @@ data class BattleState(
     val isTower: Boolean = false,
     val towerFloor: Int = 0,
     val towerRuleLabel: String? = null,
-    val isBoss: Boolean = false
+    val isBoss: Boolean = false,
+    val isCareerRaid: Boolean = false,
+    val coliseumReserveCount: Int = 0,
+    val coliseumUsedHeroIds: Set<String> = emptySet()
 ) {
     fun isBattleOver(): Boolean {
         val playerAllDead = playerCards.none { it.isAlive }
