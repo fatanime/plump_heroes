@@ -145,7 +145,8 @@ data class PlayerProfile(
     val viewedGalleryImageKeys: Set<String> = emptySet(),
     val isSoundMuted: Boolean = false,
     val skippedUpdateVersionCode: Int = 0,
-    val lastCareerAutoBattleTimestamp: Long = 0L
+    val lastCareerAutoBattleTimestamp: Long = 0L,
+    val viewedStorySceneIds: Set<String> = emptySet()
 )
 
 const val CAREER_AUTO_BATTLE_COOLDOWN_MS = 2L * 60L * 60L * 1000L

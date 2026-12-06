@@ -7,6 +7,7 @@ import android.os.Vibrator
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.GameDataRepository
+import com.example.data.StoryRepository
 import com.example.i18n.*
 import com.example.model.*
 import com.example.network.AppUpdateCheckOutcome
@@ -81,6 +82,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _levelUpRewardPopup = MutableStateFlow<LevelUpRewardPopup?>(null)
     val levelUpRewardPopup: StateFlow<LevelUpRewardPopup?> = _levelUpRewardPopup.asStateFlow()
+
+    private val _activeStoryScene = MutableStateFlow<ActiveStoryPresentation?>(null)
+    val activeStoryScene: StateFlow<ActiveStoryPresentation?> = _activeStoryScene.asStateFlow()
 
     private val _isColiseumOpen = MutableStateFlow(false)
     val isColiseumOpen: StateFlow<Boolean> = _isColiseumOpen.asStateFlow()
@@ -2008,7 +2012,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 atk = atk,
                 attackPattern = baseHero.attackPattern,
                 skill = activeSkill,
-                availableSkills = unlockedSkills
+                availableSkills = unlockedSkills,
+                portraitHeroId = baseHero.id
             )
         }
 
@@ -2102,6 +2107,50 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getCareerAutoBattleCooldownRemainingMs(nowMs: Long = System.currentTimeMillis()): Long {
         return getCareerRaidCooldownRemainingMs(nowMs)
+    }
+
+    fun launchCampaignStageWithStory(stage: CampaignStage) {
+        val preScene = StoryRepository.getSceneForStage(stage.id, StoryTrigger.BEFORE_BATTLE)
+        if (preScene != null && preScene.id !in _playerProfile.value.viewedStorySceneIds) {
+            _activeStoryScene.value = ActiveStoryPresentation(
+                scene = preScene,
+                pendingStageToStart = stage,
+                isReplay = false
+            )
+        } else {
+            startCampaignBattle(stage)
+        }
+    }
+
+    fun completeActiveStoryScene() {
+        val presentation = _activeStoryScene.value ?: return
+        _activeStoryScene.value = null
+        if (!presentation.isReplay && presentation.scene.id !in _playerProfile.value.viewedStorySceneIds) {
+            _playerProfile.update { profile ->
+                profile.copy(viewedStorySceneIds = profile.viewedStorySceneIds + presentation.scene.id)
+            }
+            repository.savePlayerProfile(_playerProfile.value)
+        }
+        presentation.pendingStageToStart?.let { pendingStage ->
+            startCampaignBattle(pendingStage)
+        }
+    }
+
+    fun openStorySceneFromArchive(scene: StoryScene) {
+        _activeStoryScene.value = ActiveStoryPresentation(
+            scene = scene,
+            pendingStageToStart = null,
+            isReplay = true
+        )
+    }
+
+    fun getFilteredLinesForStory(scene: StoryScene): List<StoryLine> {
+        return StoryRepository.filterLinesForSquad(
+            lines = scene.lines,
+            activeDeckHeroIds = _playerProfile.value.activeDeckHeroIds,
+            allHeroes = _allHeroes.value,
+            playerName = _playerProfile.value.name
+        )
     }
 
     fun startCampaignBattle(stage: CampaignStage) {
@@ -2274,7 +2323,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 currentArmor = armor,
                 atk = atk,
                 attackPattern = baseHero.attackPattern,
-                skill = if (enemyLevel >= 3) baseHero.activeSkill else null
+                skill = if (enemyLevel >= 3) baseHero.activeSkill else null,
+                portraitHeroId = baseHero.id
             )
         }
 
@@ -2993,7 +3043,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 atk = atk,
                 attackPattern = baseHero.attackPattern,
                 skill = activeSkill,
-                availableSkills = unlockedSkills
+                availableSkills = unlockedSkills,
+                portraitHeroId = baseHero.id
             )
         }
 
@@ -3412,9 +3463,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             surrenderBattle()
             return
         }
+        val wasCareerVictory = currentState != null &&
+            currentState.phase == BattlePhase.VICTORY &&
+            !currentState.isArena &&
+            !currentState.isColiseum &&
+            !currentState.isTower &&
+            !currentState.isCareerRaid
+        val victoriousStageId = currentState?.campaignStageId
         battleViewModel.exitBattle()
         if (wasArena) {
             refreshArenaBots()
+        } else if (wasCareerVictory && victoriousStageId != null) {
+            val postScene = StoryRepository.getSceneForStage(victoriousStageId, StoryTrigger.AFTER_VICTORY)
+            if (postScene != null && postScene.id !in _playerProfile.value.viewedStorySceneIds) {
+                _activeStoryScene.value = ActiveStoryPresentation(
+                    scene = postScene,
+                    pendingStageToStart = null,
+                    isReplay = false
+                )
+            }
         }
     }
 
@@ -3917,7 +3984,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 attackPattern = baseHero.attackPattern,
                 skill = activeSkill,
                 availableSkills = unlockedSkills,
-                isAlive = isAliveNow
+                isAlive = isAliveNow,
+                portraitHeroId = baseHero.id
             )
         }
 

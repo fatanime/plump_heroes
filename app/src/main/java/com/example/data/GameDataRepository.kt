@@ -1415,6 +1415,7 @@ class GameDataRepository(context: Context) {
             putBoolean("sound_muted", profile.isSoundMuted)
             putInt("skipped_update_version_code", profile.skippedUpdateVersionCode)
             putLong("last_career_auto_battle_timestamp", profile.lastCareerAutoBattleTimestamp)
+            putString("viewed_story_scenes", profile.viewedStorySceneIds.joinToString(","))
             apply()
         }
     }
@@ -1487,6 +1488,11 @@ class GameDataRepository(context: Context) {
             viewedGalleryStr.split(",").filter { it.isNotBlank() }.toSet()
         }
 
+        val viewedStoryStr = prefs.getString("viewed_story_scenes", "") ?: ""
+        val viewedStorySceneIds = if (viewedStoryStr.isBlank()) emptySet() else {
+            viewedStoryStr.split(",").filter { it.isNotBlank() }.toSet()
+        }
+
         return PlayerProfile(
             name = name,
             level = level,
@@ -1532,7 +1538,8 @@ class GameDataRepository(context: Context) {
             viewedGalleryImageKeys = viewedGalleryImageKeys,
             isSoundMuted = prefs.getBoolean("sound_muted", false),
             skippedUpdateVersionCode = prefs.getInt("skipped_update_version_code", 0),
-            lastCareerAutoBattleTimestamp = prefs.getLong("last_career_auto_battle_timestamp", 0L)
+            lastCareerAutoBattleTimestamp = prefs.getLong("last_career_auto_battle_timestamp", 0L),
+            viewedStorySceneIds = viewedStorySceneIds
         )
     }
 
@@ -1783,6 +1790,7 @@ data class SaveImportResult(
             put("isSoundMuted", profile.isSoundMuted)
             put("skippedUpdateVersionCode", profile.skippedUpdateVersionCode)
             put("lastCareerAutoBattleTimestamp", profile.lastCareerAutoBattleTimestamp)
+            put("viewedStorySceneIds", org.json.JSONArray(profile.viewedStorySceneIds.toList()))
         }
         root.put("profile", pObj)
 
@@ -1891,6 +1899,15 @@ data class SaveImportResult(
                 }
             }
 
+            val viewedStoryArray = pObj.optJSONArray("viewedStorySceneIds")
+            val viewedStorySet = mutableSetOf<String>()
+            if (viewedStoryArray != null) {
+                for (i in 0 until viewedStoryArray.length()) {
+                    val s = viewedStoryArray.optString(i, "")
+                    if (s.isNotBlank()) viewedStorySet.add(s)
+                }
+            }
+
             val importedLevel = pObj.optInt("level", 1)
             val profile = PlayerProfile(
                 name = pObj.optString("name", "Хранительница"),
@@ -1937,7 +1954,8 @@ data class SaveImportResult(
                 viewedGalleryImageKeys = viewedGallerySet,
                 isSoundMuted = pObj.optBoolean("isSoundMuted", false),
                 skippedUpdateVersionCode = pObj.optInt("skippedUpdateVersionCode", 0),
-                lastCareerAutoBattleTimestamp = pObj.optLong("lastCareerAutoBattleTimestamp", 0L)
+                lastCareerAutoBattleTimestamp = pObj.optLong("lastCareerAutoBattleTimestamp", 0L),
+                viewedStorySceneIds = viewedStorySet
             )
 
             val hArray = root.optJSONArray("heroes")

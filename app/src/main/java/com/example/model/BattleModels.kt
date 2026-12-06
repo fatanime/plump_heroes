@@ -44,7 +44,8 @@ data class BattleCard(
     var poisonFixedDamage: Int = 0,
     var isHealingBlocked: Boolean = false,
     var hasKadruPoison: Boolean = false,
-    val availableSkills: List<HeroSkill> = emptyList()
+    val availableSkills: List<HeroSkill> = emptyList(),
+    val portraitHeroId: String = heroId
 ) {
     val isFrontRow: Boolean get() = slotIndex == 0 || slotIndex == 1
     val isBackRow: Boolean get() = slotIndex == 2 || slotIndex == 3
@@ -143,7 +144,9 @@ data class BattleState(
     val isBoss: Boolean = false,
     val isCareerRaid: Boolean = false,
     val coliseumReserveCount: Int = 0,
-    val coliseumUsedHeroIds: Set<String> = emptySet()
+    val coliseumUsedHeroIds: Set<String> = emptySet(),
+    val bossMidBattleQuote: HeroBattleQuote? = null,
+    val hasTriggeredBossMidQuote: Boolean = false
 ) {
     fun isBattleOver(): Boolean {
         val playerAllDead = playerCards.none { it.isAlive }

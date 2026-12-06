@@ -78,6 +78,7 @@ fun MainScreen(viewModel: GameViewModel) {
     val availableAppUpdate by viewModel.availableAppUpdate.collectAsStateWithLifecycle()
     val isCheckingForUpdate by viewModel.isCheckingForUpdate.collectAsStateWithLifecycle()
     val updateCheckStatusMessage by viewModel.updateCheckStatusMessage.collectAsStateWithLifecycle()
+    val activeStoryScene by viewModel.activeStoryScene.collectAsStateWithLifecycle()
     val unclaimedQuestsCount = remember(dailyQuests) {
         dailyQuests.count { it.isCompleted && !it.isRewardClaimed }
     }
@@ -86,6 +87,7 @@ fun MainScreen(viewModel: GameViewModel) {
     var activeHubSection by remember { mutableStateOf<HubBattleSection?>(null) }
     var isSettingsOpen by remember { mutableStateOf(false) }
     var isWorldLoreOpen by remember { mutableStateOf(false) }
+    var isStoryArchiveOpen by remember { mutableStateOf(false) }
     var showDeckInvalidDialog by remember { mutableStateOf(false) }
     var showBonusStageImage by remember { mutableStateOf(false) }
     var showDailyQuestsDialog by remember { mutableStateOf(false) }
@@ -132,6 +134,8 @@ fun MainScreen(viewModel: GameViewModel) {
             chestOpeningResult != null -> viewModel.dismissChestOpening()
             showDailyQuestsDialog -> showDailyQuestsDialog = false
             showCampaign100AchievementDialog -> viewModel.dismissCampaign100Achievement()
+            activeStoryScene != null -> viewModel.completeActiveStoryScene()
+            isStoryArchiveOpen -> isStoryArchiveOpen = false
             isWorldLoreOpen -> isWorldLoreOpen = false
             !playerProfile.isStoryRead -> { /* Read lore first */ }
             isTutorialActive -> { /* Block back action while tutorial is active */ }
@@ -161,6 +165,20 @@ fun MainScreen(viewModel: GameViewModel) {
                 activeHubSection = null
             }
         }
+    }
+
+    // Active Visual Novel Story Scene (Pre-battle / Post-victory in Career)
+    activeStoryScene?.let { activePresentation ->
+        val filteredLines = remember(activePresentation.scene.id, playerProfile.name, playerProfile.activeDeckHeroIds, allHeroes) {
+            viewModel.getFilteredLinesForStory(activePresentation.scene)
+        }
+        com.example.ui.components.StoryDialogueOverlay(
+            scene = activePresentation.scene,
+            lines = filteredLines,
+            isReplay = activePresentation.isReplay,
+            onComplete = { viewModel.completeActiveStoryScene() }
+        )
+        return
     }
 
     // If in Settings, show full screen Settings
@@ -745,7 +763,7 @@ fun MainScreen(viewModel: GameViewModel) {
                                     autoBattleCooldownRemainingMs = viewModel.getCareerAutoBattleCooldownRemainingMs()
                                     autoBattleStagePrompt = stage
                                 } else {
-                                    viewModel.startCampaignBattle(stage)
+                                    viewModel.launchCampaignStageWithStory(stage)
                                 }
                             },
                             onBackToHub = { activeHubSection = null }
@@ -858,7 +876,7 @@ fun MainScreen(viewModel: GameViewModel) {
                     chapters = campaignChapters,
                     isCampaign100Percent = isCampaign100Percent,
                     onOpenBonusGallery = { showBonusStageImage = true },
-                    onOpenWorldLore = { isWorldLoreOpen = true }
+                    onOpenStoryArchive = { isStoryArchiveOpen = true }
                 )
             }
 
@@ -1085,7 +1103,7 @@ fun MainScreen(viewModel: GameViewModel) {
                             Button(
                                 onClick = {
                                     autoBattleStagePrompt = null
-                                    viewModel.startCampaignBattle(stage)
+                                    viewModel.launchCampaignStageWithStory(stage)
                                 },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF7E57C2),
@@ -1504,6 +1522,20 @@ fun MainScreen(viewModel: GameViewModel) {
                     viewedImageKeys = playerProfile.viewedGalleryImageKeys,
                     onMarkImageViewed = { key -> viewModel.markBonusGalleryImageViewed(key) },
                     onDismiss = { showBonusStageImage = false }
+                )
+            }
+
+            // Story Archive Dialog in Trophies (Prologue + Chapters)
+            if (isStoryArchiveOpen) {
+                StoryArchiveDialog(
+                    chapters = campaignChapters,
+                    viewedSceneIds = playerProfile.viewedStorySceneIds,
+                    filterLinesForScene = { scene -> viewModel.getFilteredLinesForStory(scene) },
+                    onOpenPrologue = {
+                        isStoryArchiveOpen = false
+                        isWorldLoreOpen = true
+                    },
+                    onDismiss = { isStoryArchiveOpen = false }
                 )
             }
         }

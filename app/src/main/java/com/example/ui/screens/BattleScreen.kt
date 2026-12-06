@@ -75,6 +75,7 @@ fun BattleScreen(
 ) {
     var showSurrenderConfirmDialog by remember { mutableStateOf(false) }
     var dismissedStartQuote by remember(battleState.battleStartQuote) { mutableStateOf(false) }
+    var dismissedBossQuote by remember(battleState.bossMidBattleQuote) { mutableStateOf(false) }
     var reservePickerSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(battleState.phase, battleState.coliseumReserveCount) {
@@ -87,6 +88,13 @@ fun BattleScreen(
         if (battleState.battleStartQuote != null && !battleState.showArenaFirstTurnModal && !dismissedStartQuote) {
             delay(4200L)
             dismissedStartQuote = true
+        }
+    }
+
+    LaunchedEffect(battleState.bossMidBattleQuote) {
+        if (battleState.bossMidBattleQuote != null && !dismissedBossQuote) {
+            delay(4200L)
+            dismissedBossQuote = true
         }
     }
 
@@ -444,9 +452,11 @@ fun BattleScreen(
 
         // BATTLE START HEROINE QUOTE BANNER
         val startQuote = battleState.battleStartQuote
+        val isShowingBossQuote = battleState.bossMidBattleQuote != null && !dismissedBossQuote
         AnimatedVisibility(
             visible = startQuote != null &&
                 !dismissedStartQuote &&
+                !isShowingBossQuote &&
                 !battleState.showArenaFirstTurnModal &&
                 battleState.phase != BattlePhase.VICTORY &&
                 battleState.phase != BattlePhase.DEFEAT,
@@ -460,6 +470,29 @@ fun BattleScreen(
                 HeroQuoteBanner(
                     quote = startQuote,
                     onClick = { dismissedStartQuote = true }
+                )
+            }
+        }
+
+        // BOSS MID-BATTLE DIALOGUE BANNER (triggers at <= 50% Boss HP without pausing combat)
+        val bossQuote = battleState.bossMidBattleQuote
+        AnimatedVisibility(
+            visible = bossQuote != null &&
+                !dismissedBossQuote &&
+                battleState.phase != BattlePhase.VICTORY &&
+                battleState.phase != BattlePhase.DEFEAT,
+            enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(260)) + slideInVertically { -it / 2 },
+            exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(260)) + slideOutVertically { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 12.dp, vertical = 72.dp)
+        ) {
+            if (bossQuote != null) {
+                HeroQuoteBanner(
+                    quote = bossQuote,
+                    isBossQuote = true,
+                    onClick = { dismissedBossQuote = true },
+                    modifier = Modifier.testTag("boss_mid_battle_quote_banner")
                 )
             }
         }
@@ -1511,9 +1544,10 @@ fun ArenaFirstTurnDialog(
 fun HeroQuoteBanner(
     quote: HeroBattleQuote,
     onClick: () -> Unit,
+    isBossQuote: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val frameColor = getCardFrameColor(quote.heroLevel)
+    val frameColor = if (isBossQuote) Color(0xFFFF5252) else getCardFrameColor(quote.heroLevel)
     val localizedSpeakerName = localizeHeroNameByIdOrRu(quote.heroId, quote.heroName)
     val dialogAvatarRes = remember(quote.heroId, quote.imageRes, quote.heroLevel) {
         com.example.model.resolveHeroFaceDrawableRes(quote.heroId, quote.imageRes, quote.heroLevel)
@@ -1521,18 +1555,21 @@ fun HeroQuoteBanner(
     val hasFacePreview = remember(quote.heroId, quote.heroLevel) {
         com.example.model.resolveHeroFaceDrawableRes(quote.heroId, 0, quote.heroLevel) != 0
     }
+    val containerColor = if (isBossQuote) Color(0xF52A0D18) else Color(0xF2180F2A)
+    val borderColor = if (isBossQuote) Color(0xFFFF7043) else Color(0xFFFFD54F)
+    val badgeBgColor = if (isBossQuote) Color(0xFF6E1624) else Color(0xFF341F58)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
-            .testTag("hero_quote_banner")
+            .testTag(if (isBossQuote) "boss_quote_banner" else "hero_quote_banner")
             .clickable(onClick = onClick)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xF2180F2A),
-            border = BorderStroke(1.5.dp, Color(0xFFFFD54F)),
+            color = containerColor,
+            border = BorderStroke(1.5.dp, borderColor),
             shadowElevation = 10.dp
         ) {
             Row(
@@ -1578,12 +1615,12 @@ fun HeroQuoteBanner(
                 .align(Alignment.TopStart)
                 .offset(x = 74.dp, y = (-10).dp),
             shape = RoundedCornerShape(topStart = 8.dp, bottomEnd = 8.dp, topEnd = 4.dp, bottomStart = 4.dp),
-            color = Color(0xFF341F58),
-            border = BorderStroke(1.2.dp, Color(0xFFFFD54F)),
+            color = badgeBgColor,
+            border = BorderStroke(1.2.dp, borderColor),
             shadowElevation = 4.dp
         ) {
             Text(
-                text = localizedSpeakerName,
+                text = if (isBossQuote) "👑 $localizedSpeakerName" else localizedSpeakerName,
                 color = Color(0xFFFFE082),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.5.sp,

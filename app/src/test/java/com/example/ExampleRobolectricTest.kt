@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.GameDataRepository
+import com.example.data.StoryRepository
 import com.example.i18n.*
 import com.example.model.*
 import com.example.ui.components.getCardFrameColor
@@ -5365,11 +5366,11 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.5.2", raw.contains("\"versionName\": \"1.5.2\""))
-                assertTrue("version.json must target plump_heroes_1_5_2.apk", raw.contains("plump_heroes_1_5_2.apk"))
+                assertTrue("version.json must target 1.6", raw.contains("\"versionName\": \"1.6\""))
+                assertTrue("version.json must target plump_heroes_1_6.apk", raw.contains("plump_heroes_1_6.apk"))
                 assertTrue(
-                    "version.json must include exact v1.5.2 changelog",
-                    raw.contains("исправлена механика первого хода и упрощено прохождение Колизея.")
+                    "version.json must include exact v1.6 changelog",
+                    raw.contains("Добавили сюжетный режим в карьеру с пробным текстом.")
                 )
                 secretNames.forEach { secret ->
                     assertFalse("version.json must not mention $secret", raw.contains(secret, ignoreCase = true))
@@ -6080,6 +6081,177 @@ class ExampleRobolectricTest {
             vm.executePlayerAttack(0)
             assertEquals(BattlePhase.VICTORY, vm.battleState.value?.phase)
             assertEquals(1020, vm.playerProfile.value.trophies)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun `story_all_chapters visual novel triggers on first view even for previously cleared stages, persists, and unlocks archive`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = GameDataRepository(app)
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            // 1. Verify all 24 stages across Chapters 1-4 have pre and post scenes, zero fairies, and boss flags
+            val allScenes = StoryRepository.getAllStoryScenes()
+            assertEquals(48, allScenes.size)
+            assertTrue(allScenes.flatMap { it.lines }.none { it.speakerId in setOf("greenpie", "bluesweet") })
+            for (chapterId in 1..4) {
+                assertEquals(12, StoryRepository.getScenesForChapter(chapterId).size)
+                for (stageNum in 1..6) {
+                    val stageId = chapterId * 100 + stageNum
+                    assertNotNull(StoryRepository.getSceneForStage(stageId, StoryTrigger.BEFORE_BATTLE))
+                    assertNotNull(StoryRepository.getSceneForStage(stageId, StoryTrigger.AFTER_VICTORY))
+                }
+            }
+            for (bossStageId in listOf(106, 206, 306, 406)) {
+                val bossPre = StoryRepository.getSceneForStage(bossStageId, StoryTrigger.BEFORE_BATTLE)!!
+                assertTrue("Boss stage $bossStageId must mark boss speaker lines", bossPre.lines.any { it.isBossSpeaker })
+            }
+
+            // 2. Setup veteran player who ALREADY cleared stage 201 (stars=3) before Story Mode existed
+            val deckIds = listOf("brunhilde", "olga", "berta", "witch")
+            val strongHeroes = repo.getInitialHeroCards().map { hero ->
+                if (hero.id in deckIds) hero.copy(isUnlocked = true, level = 15) else hero
+            }
+            repo.saveHeroesState(strongHeroes)
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "Ария",
+                    level = 10,
+                    gold = 500,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    activeDeckHeroIds = deckIds
+                )
+            )
+            repo.saveCampaignStars(mapOf(101 to 3, 201 to 3))
+
+            val vm = GameViewModel(app)
+            val stage201 = vm.campaignChapters.value.first { it.id == 2 }.stages.first { it.id == 201 }
+            assertEquals(3, stage201.stars)
+
+            // Launch already-cleared 2-1 -> STILL triggers BEFORE_BATTLE story once because viewedStorySceneIds is empty
+            vm.launchCampaignStageWithStory(stage201)
+            val prePresentation = vm.activeStoryScene.value
+            assertNotNull("Veteran player must still see unviewed BEFORE_BATTLE story", prePresentation)
+            assertEquals("stage_201_pre", prePresentation?.scene?.id)
+            assertNull(vm.battleState.value)
+
+            // Filtered lines substitute {player} name and hide locked secret hero lines
+            val stage101Pre = StoryRepository.getSceneForStage(101, StoryTrigger.BEFORE_BATTLE)!!
+            val filteredPreLines = vm.getFilteredLinesForStory(stage101Pre)
+            assertTrue(filteredPreLines.any { it.textRu.contains("Ария") })
+            assertFalse(filteredPreLines.any { it.speakerId == "elios" })
+
+            // Completing pre-battle scene marks it viewed and immediately launches the battle
+            vm.completeActiveStoryScene()
+            assertNull(vm.activeStoryScene.value)
+            assertTrue("stage_201_pre" in vm.playerProfile.value.viewedStorySceneIds)
+            assertNotNull(vm.battleState.value)
+
+            // Win stage 2-1
+            val bState = vm.battleState.value!!
+            bState.enemyCards.drop(1).forEach { it.currentHp = 0; it.isAlive = false }
+            bState.enemyCards.first().apply { currentHp = 1; currentArmor = 0 }
+            vm.selectPlayerSlot(0)
+            vm.executePlayerAttack(0)
+            assertEquals(BattlePhase.VICTORY, vm.battleState.value?.phase)
+
+            // Exiting Victory triggers AFTER_VICTORY scene stage_201_post
+            vm.exitBattle()
+            assertNull(vm.battleState.value)
+            val postPresentation = vm.activeStoryScene.value
+            assertNotNull("Exiting first post-update victory of 2-1 must trigger AFTER_VICTORY story", postPresentation)
+            assertEquals("stage_201_post", postPresentation?.scene?.id)
+            assertFalse(postPresentation!!.isReplay)
+
+            vm.completeActiveStoryScene()
+            assertNull(vm.activeStoryScene.value)
+            assertTrue("stage_201_post" in vm.playerProfile.value.viewedStorySceneIds)
+
+            // Re-launching 2-1 goes directly to battle without repeating stage_201_pre
+            val updatedStage201 = vm.campaignChapters.value.first { it.id == 2 }.stages.first { it.id == 201 }
+            vm.launchCampaignStageWithStory(updatedStage201)
+            assertNull(vm.activeStoryScene.value)
+            assertNotNull(vm.battleState.value)
+            vm.exitBattle()
+
+            // Verify persistence across reload & JSON export/import
+            val reloaded = GameViewModel(app)
+            assertTrue("stage_201_pre" in reloaded.playerProfile.value.viewedStorySceneIds)
+            assertTrue("stage_201_post" in reloaded.playerProfile.value.viewedStorySceneIds)
+
+            val json = repo.exportSaveToJson(
+                reloaded.playerProfile.value,
+                reloaded.allHeroes.value,
+                reloaded.inventoryArtifacts.value,
+                emptyMap(),
+                emptyMap()
+            )
+            val imported = repo.importSaveFromJson(json, repo.getInitialHeroCards())!!
+            assertTrue("stage_201_post" in imported.profile.viewedStorySceneIds)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun `story_chapter1 boss Alice triggers mid-battle quote once when HP drops below 50 percent`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = GameDataRepository(app)
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            val deckIds = listOf("brunhilde", "olga", "berta", "witch")
+            val heroes = repo.getInitialHeroCards().map { hero ->
+                if (hero.id in deckIds) {
+                    hero.copy(isUnlocked = true, level = 8, baseAtk = 60, baseHp = 300, baseArmor = 20)
+                } else hero
+            }
+            repo.saveHeroesState(heroes)
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "BossTester",
+                    level = 10,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    activeDeckHeroIds = deckIds
+                )
+            )
+            val vm = GameViewModel(app)
+            val stage106 = vm.campaignChapters.value.first { it.id == 1 }.stages.first { it.id == 106 }
+            vm.startCampaignBattle(stage106)
+            val state0 = vm.battleState.value!!
+            assertTrue(state0.isBoss)
+            assertNull(state0.bossMidBattleQuote)
+            assertFalse(state0.hasTriggeredBossMidQuote)
+
+            // Bring boss Alice (slot 0) slightly above 50%, then strike to cross <= 50% while staying alive
+            val boss = state0.enemyCards.first { it.slotIndex == 0 }
+            boss.currentArmor = 0
+            boss.maxHp = 1000
+            boss.currentHp = 520
+
+            vm.selectPlayerSlot(0)
+            vm.executePlayerAttack(0)
+
+            val stateAfter = vm.battleState.value!!
+            assertTrue("Boss should still be alive after first strike", boss.isAlive && boss.currentHp > 0)
+            assertTrue("Boss HP should now be <= 50%", boss.currentHp * 2 <= boss.maxHp)
+            assertTrue(stateAfter.hasTriggeredBossMidQuote)
+            assertNotNull("Boss mid-battle quote must trigger at <= 50% HP", stateAfter.bossMidBattleQuote)
+            assertEquals("alisa", stateAfter.bossMidBattleQuote?.heroId)
+            assertTrue(stateAfter.actionLogs.any { it.text.startsWith("👑 ") })
+
+            // Subsequent hit must NOT re-trigger boss quote
+            val firstQuoteRef = stateAfter.bossMidBattleQuote
+            vm.selectPlayerSlot(1)
+            vm.executePlayerAttack(0)
+            assertEquals(firstQuoteRef, vm.battleState.value?.bossMidBattleQuote)
         } finally {
             prefs.edit().clear().commit()
         }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 37,
-  "versionName": "1.5.2",
-  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_5_2.apk",
-  "changelogRu": "исправлена механика первого хода и упрощено прохождение Колизея.",
-  "changelogEn": "Fixed first-turn mechanics and made Coliseum progression easier."
+  "versionCode": 38,
+  "versionName": "1.6",
+  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_6.apk",
+  "changelogRu": "Добавили сюжетный режим в карьеру с пробным текстом.",
+  "changelogEn": "Added Story Mode to Career with trial text."
 }

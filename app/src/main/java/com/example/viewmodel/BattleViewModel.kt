@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.StoryRepository
 import com.example.i18n.localizedName
 import com.example.i18n.tr
 import com.example.model.*
@@ -132,6 +133,35 @@ class BattleViewModel : ViewModel() {
         if (!isFirstMoverSide) return false
         val cards = if (isPlayerSide) state.playerCards else state.enemyCards
         return cards.count { it.hasActedThisRound } >= 3
+    }
+
+    private fun tryBuildBossMidBattleQuote(state: BattleState): Pair<HeroBattleQuote, BattleActionLog>? {
+        if (!state.isBoss || state.hasTriggeredBossMidQuote || state.isCareerRaid) return null
+        val bossCard = if (state.campaignStageId == 406) {
+            state.enemyCards.firstOrNull { it.portraitHeroId == "demoness" || it.slotIndex == 3 }
+                ?: state.enemyCards.firstOrNull()
+        } else {
+            state.enemyCards.firstOrNull { it.slotIndex == 0 } ?: state.enemyCards.firstOrNull()
+        } ?: return null
+
+        if (!bossCard.isAlive || bossCard.currentHp <= 0) return null
+        if (bossCard.currentHp * 2 > bossCard.maxHp) return null
+
+        val line = StoryRepository.getBossMidBattleLine(state.campaignStageId, bossCard)
+        val quote = HeroBattleQuote(
+            heroId = bossCard.portraitHeroId,
+            heroName = bossCard.localizedName(),
+            heroLevel = bossCard.level,
+            imageRes = resolveHeroFaceDrawableRes(bossCard.portraitHeroId, bossCard.imageRes, bossCard.level),
+            text = line,
+            context = QuoteContext.BATTLE_START
+        )
+        val log = BattleActionLog(
+            id = System.nanoTime() + 999,
+            text = "👑 ${bossCard.localizedName()}: «$line»",
+            isPlayerAction = false
+        )
+        return quote to log
     }
 
     fun applyColiseumReserveDeployment(slotIndex: Int, newCard: BattleCard): Boolean {
@@ -756,15 +786,20 @@ class BattleViewModel : ViewModel() {
         val newPlayerMana = state.playerTeamMana
         val newEnemyMana = state.enemyTeamMana
 
+        val bossQuotePair = if (isPlayerAttacker && !silentInstant) tryBuildBossMidBattleQuote(state) else null
+        val logsWithBoss = if (bossQuotePair != null) updatedLogs + bossQuotePair.second else updatedLogs
+
         _battleState.update {
             it?.copy(
                 activeAttackAnimation = if (silentInstant) null else attackAnim,
                 combatTexts = newCombatTexts,
-                actionLogs = updatedLogs,
+                actionLogs = logsWithBoss,
                 selectedPlayerSlot = nextPlayerSlot,
                 pendingSkillSlot = null,
                 playerTeamMana = newPlayerMana,
-                enemyTeamMana = newEnemyMana
+                enemyTeamMana = newEnemyMana,
+                bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
             )
         }
 
@@ -1406,16 +1441,21 @@ class BattleViewModel : ViewModel() {
             state.playerSkillsUsedCount
         }
 
+        val bossQuotePair = if (isPlayerAttacker && !silentInstant) tryBuildBossMidBattleQuote(state) else null
+        val logsWithBoss = if (bossQuotePair != null) updatedLogs + bossQuotePair.second else updatedLogs
+
         _battleState.update {
             it?.copy(
                 activeAttackAnimation = if (silentInstant) null else skillAnim,
                 combatTexts = newCombatTexts,
-                actionLogs = updatedLogs,
+                actionLogs = logsWithBoss,
                 selectedPlayerSlot = nextPlayerSlot,
                 pendingSkillSlot = null,
                 playerTeamMana = newPlayerMana,
                 enemyTeamMana = newEnemyMana,
-                playerSkillsUsedCount = updatedSkillsUsed
+                playerSkillsUsedCount = updatedSkillsUsed,
+                bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
             )
         }
 
@@ -1535,11 +1575,14 @@ class BattleViewModel : ViewModel() {
             // Pre-turn Poison & Burn damage animations for enemy cards
             val enemyDotResult = processTeamDotEffects(initialState.enemyCards, initialState.round, isPlayerTeam = false)
             if (enemyDotResult.texts.isNotEmpty() || enemyDotResult.hitTargets.isNotEmpty()) {
+                val bossQuotePair = tryBuildBossMidBattleQuote(initialState)
                 _battleState.update {
                     it?.copy(
                         combatTexts = enemyDotResult.texts,
                         dotHitTargets = enemyDotResult.hitTargets,
-                        actionLogs = it.actionLogs + enemyDotResult.logs
+                        actionLogs = it.actionLogs + enemyDotResult.logs + listOfNotNull(bossQuotePair?.second),
+                        bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                        hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
                     )
                 }
                 delay((650 / (_battleState.value?.battleSpeed ?: 1f)).toLong())

@@ -46,7 +46,7 @@ fun CollectionScreen(
     chapters: List<CampaignChapter>,
     isCampaign100Percent: Boolean,
     onOpenBonusGallery: () -> Unit,
-    onOpenWorldLore: () -> Unit,
+    onOpenStoryArchive: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val allStages = remember(chapters) { chapters.flatMap { it.stages } }
@@ -390,12 +390,18 @@ fun CollectionScreen(
             }
         }
 
-        // 3. World Lore Entry
+        // 3. Story Archive Entry (Prologue + Chapter-based unlocked story scenes)
+        val allStoryScenes = remember { com.example.data.StoryRepository.getAllStoryScenes() }
+        val unlockedStoryScenesCount = remember(allStoryScenes, profile.viewedStorySceneIds, chapters) {
+            allStoryScenes.count {
+                com.example.data.StoryRepository.isSceneUnlockedInArchive(it, profile.viewedStorySceneIds, chapters)
+            }
+        }
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .clickable { onOpenWorldLore() }
+                .clickable { onOpenStoryArchive() }
                 .testTag("collection_world_lore_card"),
             shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = GameSurfaceDark),
@@ -410,15 +416,15 @@ fun CollectionScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = tr("📜 История Аврезии", "📜 Lore of Avresia"),
+                        text = tr("📖 Сюжет", "📖 Story"),
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = GameGoldLight
                     )
                     Text(
                         text = tr(
-                            "Вспомните пролог, разлом у вулкана Патрея и историю четырёх амулетов",
-                            "Revisit the prologue, Mount Patreya rift, and the quest for the four amulets"
+                            "История Аврезии и пройденные диалоги по главам (открыто сцен: $unlockedStoryScenesCount/${allStoryScenes.size})",
+                            "Lore of Avresia & unlocked chapter dialogues (scenes unlocked: $unlockedStoryScenesCount/${allStoryScenes.size})"
                         ),
                         fontSize = 11.sp,
                         color = Color(0xFFB5A7CE)
@@ -426,7 +432,7 @@ fun CollectionScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = tr("Читать →", "Read →"),
+                    text = tr("Открыть →", "Open →"),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = GameGold
