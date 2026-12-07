@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "1.6",
-  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_6.apk",
-  "changelogRu": "Добавили сюжетный режим в карьеру с пробным текстом.",
-  "changelogEn": "Added Story Mode to Career with trial text."
+  "versionCode": 39,
+  "versionName": "1.6.1",
+  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_6_1.apk",
+  "changelogRu": "Обновлены изображения героинь и добавлены новые фоны уровней.",
+  "changelogEn": "Updated heroine artwork and added new stage backgrounds."
 }

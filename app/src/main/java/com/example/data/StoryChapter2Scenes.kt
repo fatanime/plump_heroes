@@ -149,7 +149,7 @@ internal val chapter2StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "2-3 На подступах к Розвилю — Багровые знамёна",
         titleEn = "2-3 Approaches to Roseville — Crimson Banners",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vlasta_2,
         lines = listOf(
             StoryLine(
                 speakerId = "berta",
@@ -177,7 +177,7 @@ internal val chapter2StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "2-3 На подступах к Розвилю — Сладкий запах дыма",
         titleEn = "2-3 Approaches to Roseville — Sweet Scent of Smoke",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vlasta_2,
         lines = listOf(
             StoryLine(
                 speakerId = "berta",

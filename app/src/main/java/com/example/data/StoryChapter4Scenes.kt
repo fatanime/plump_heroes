@@ -82,7 +82,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "4-2 У Болотного Моря — Зеркала бездны",
         titleEn = "4-2 By the Swamp Sea — Mirrors of the Abyss",
-        backgroundRes = R.drawable.bg_morgana,
+        backgroundRes = R.drawable.bg_davina,
         lines = listOf(
             StoryLine(
                 speakerId = "witch",
@@ -110,7 +110,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "4-2 У Болотного Моря — В Западные чертоги",
         titleEn = "4-2 By the Swamp Sea — Toward the Western Halls",
-        backgroundRes = R.drawable.bg_morgana,
+        backgroundRes = R.drawable.bg_davina,
         lines = listOf(
             StoryLine(
                 speakerId = "witch",
@@ -140,7 +140,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "4-3 Западные чертоги — Последний амулет",
         titleEn = "4-3 Western Halls — The Final Amulet",
-        backgroundRes = R.drawable.bg_leya,
+        backgroundRes = R.drawable.bg_leya_2,
         lines = listOf(
             StoryLine(
                 speakerId = "brunhilde",
@@ -168,7 +168,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "4-3 Западные чертоги — Все четыре печати",
         titleEn = "4-3 Western Halls — All Four Seals",
-        backgroundRes = R.drawable.bg_leya,
+        backgroundRes = R.drawable.bg_leya_2,
         lines = listOf(
             StoryLine(
                 speakerId = "brunhilde",

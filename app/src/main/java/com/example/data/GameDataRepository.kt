@@ -731,7 +731,7 @@ class GameDataRepository(context: Context) {
                         stars = 0, isUnlocked = false,
                         rewardGold = 600, rewardGems = 35, rewardExp = 135,
                         rewardArtifactId = null,
-                        battleBgRes = R.drawable.bg_vasilisa
+                        battleBgRes = R.drawable.bg_vlasta_2
                     ),
                     CampaignStage(
                         id = 204, chapterId = 2, stageNumber = 4,
@@ -879,7 +879,7 @@ class GameDataRepository(context: Context) {
                         stars = 0, isUnlocked = false,
                         rewardGold = 1550, rewardGems = 75, rewardExp = 330,
                         rewardArtifactId = "art_mythic_11",
-                        battleBgRes = R.drawable.bg_morgana
+                        battleBgRes = R.drawable.bg_davina
                     ),
                     CampaignStage(
                         id = 403, chapterId = 4, stageNumber = 3,
@@ -891,7 +891,7 @@ class GameDataRepository(context: Context) {
                         stars = 0, isUnlocked = false,
                         rewardGold = 1700, rewardGems = 80, rewardExp = 360,
                         rewardArtifactId = null,
-                        battleBgRes = R.drawable.bg_leya
+                        battleBgRes = R.drawable.bg_leya_2
                     ),
                     CampaignStage(
                         id = 404, chapterId = 4, stageNumber = 4,
