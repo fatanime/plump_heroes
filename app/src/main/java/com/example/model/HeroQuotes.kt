@@ -16,7 +16,8 @@ data class HeroBattleQuote(
     val heroLevel: Int,
     val imageRes: Int,
     val text: String,
-    val context: QuoteContext
+    val context: QuoteContext,
+    val isBossLine: Boolean = false
 )
 
 fun quoteTierForLevel(level: Int): Int = when {

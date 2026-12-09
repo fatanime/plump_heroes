@@ -5,11 +5,14 @@ import com.example.i18n.GameLocaleState
 import com.example.i18n.localizedName
 import com.example.model.BattleCard
 import com.example.model.CampaignChapter
+import com.example.model.HeroBattleQuote
 import com.example.model.HeroCard
+import com.example.model.QuoteContext
 import com.example.model.SpeakerSide
 import com.example.model.StoryLine
 import com.example.model.StoryScene
 import com.example.model.StoryTrigger
+import com.example.model.resolveHeroFaceDrawableRes
 
 object StoryRepository {
 
@@ -21,50 +24,33 @@ object StoryRepository {
             stageId = 101,
             stageNumber = 1,
             trigger = StoryTrigger.BEFORE_BATTLE,
-            titleRu = "1-1 Домик Морганы — Сбор у Болотного моря",
-            titleEn = "1-1 Morgana's Cottage — Gathering by the Swamp Sea",
+            titleRu = "1-1 Домик Морганы — Сбор у ведьмочки",
+            titleEn = "1-1 Morgana's Cottage — Gathering at the Witch's",
             backgroundRes = R.drawable.bg_morgana,
             lines = listOf(
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Мы у хижины Морганы, {player}. Царь Владимир не поверил вестям из Храма Огня, но отряд уже в сборе. Дисциплина превыше всего — держите строй!",
-                    textEn = "We've reached Morgana's cottage, {player}. Tsar Vladimir refused to believe the warning from the Temple of Fire, yet our squad stands ready. Discipline above all — hold formation!"
+                    textRu = "Как же хорошо, что ты теперь с нами, Моргана! Царь Севера мне не поверил, поэтому любая помощь будет не лишней!",
+                    textEn = "How wonderful that you're with us now, Morgana! The Tsar of the North didn't believe me, so every bit of help matters!"
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Тише, железная леди. Приглядитесь к силуэтам у изгороди! Демоны разлома уже лепят двойников из наших отражений.",
-                    textEn = "Quiet, iron lady. Look closely at the silhouettes by the fence! Rift demons are already shaping doppelgangers from our own likeness."
+                    textRu = "Короли или цари, все думают только о себе! *Всматриваясь в окно* Я вижу, что снаружи нас уже ждут демонические копии.",
+                    textEn = "Kings or tsars, they all care only for themselves! *Peering out the window* I can see demonic copies already waiting for us outside."
                 ),
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.LEFT,
-                    textRu = "Ух ты, мои двойники? Спорим, настоящий огонёк Храма Огня они не скопируют! Пора устроить тёплый приём!",
-                    textEn = "Ooh, copies of us? Bet they can't match real Temple of Fire sparks! Let's give them a warm welcome!"
-                ),
-                StoryLine(
-                    speakerId = "elios",
-                    speakerNameRu = "Эллиос",
-                    speakerNameEn = "Elios",
-                    speakerRoleRu = "Маг-альбинос",
-                    speakerRoleEn = "Albino Mage",
-                    side = SpeakerSide.LEFT,
-                    textRu = "Морозная гладь чует подмену безошибочно. Эти тени хрупки — разобьём их в первом же натиске.",
-                    textEn = "Frost senses the mimicry effortlessly. These shadows are brittle — we shall shatter them in the opening clash.",
-                    conditionHeroIdInDeck = "elios"
+                    textRu = "Да мы их одной левой победим, девочки! Спорим, настоящий огонёк Храма Огня они не скопируют! Пора устроить им тёплый приём!",
+                    textEn = "We'll beat them single-handed, girls! Bet they can't copy real Temple of Fire sparks! Let's give them a warm welcome!"
                 )
             )
         ),
@@ -75,48 +61,48 @@ object StoryRepository {
             stageNumber = 1,
             trigger = StoryTrigger.AFTER_VICTORY,
             titleRu = "1-1 Домик Морганы — Путь за первым амулетом",
-            titleEn = "1-1 Morgana's Cottage — Path to the First Amulet",
+            titleEn = "1-1 Morgana's Cottage — Quest for the First Amulet",
             backgroundRes = R.drawable.bg_morgana,
             lines = listOf(
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Фух, рассыпались в дым! Значит, слухи не врали — твари и вправду прикрываются знакомыми лицами.",
-                    textEn = "Whew, vanished into smoke! So the rumors were true — those fiends really wear familiar faces."
+                    textRu = "Ха, демоны бежали! Значит, ты была права, Моргана, твари и вправду прикрываются знакомыми лицами.",
+                    textEn = "Ha, the demons fled! So you were right, Morgana — those fiends really wear familiar faces."
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
                     side = SpeakerSide.RIGHT,
-                    textRu = "И это лишь разведчики. Чтобы запечатать Адский Разлом, нужны четыре древних амулета сторон света.",
-                    textEn = "And those were mere scouts. To seal the Hellish Rift, we need the four ancient amulets of the cardinal directions."
+                    textRu = "И это лишь разведчики.",
+                    textEn = "And those were merely scouts."
+                ),
+                StoryLine(
+                    speakerId = "berta",
+                    speakerNameRu = "Берта",
+                    speakerNameEn = "Berta",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Я вычитала в своих свитках, что чтобы запечатать Адский Разлом, нужны четыре древних амулета сторон света. Но где они?",
+                    textEn = "I read in my scrolls that sealing the Hellish Rift requires four ancient amulets of the cardinal directions. But where are they?"
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Первый — Амулет Юга — покоится в сокровищнице короля Людвига в Рэдволе. Дорога туда лежит через лес на юг, {player}.",
-                    textEn = "The first — the Amulet of the South — rests in King Ludwig's treasury in Redwall. Our road leads south through the woods, {player}."
+                    textRu = "Я знаю, где один из них.\nАмулет Юга спрятан в сокровищнице короля Людвига в Рэдволе. Но охраняет его очень сильная валькирия.",
+                    textEn = "I know where one of them lies.\nThe Amulet of the South is hidden in King Ludwig's treasury in Redwall. Yet a mighty valkyrie guards it."
                 ),
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Тогда не теряем ни часа. Брунгильда, веди тропами Безымянного леса. Выступаем!",
-                    textEn = "Then we lose not an hour. Brunhilde, guide us along the Nameless Forest trails. Move out!"
+                    textRu = "Тогда нам надо поспешить! Брунгильда, веди нас через Безымянный лес!",
+                    textEn = "Then we must hurry! Brunhilde, guide us through the Nameless Forest!"
                 )
             )
         ),
@@ -128,39 +114,33 @@ object StoryRepository {
             stageId = 102,
             stageNumber = 2,
             trigger = StoryTrigger.BEFORE_BATTLE,
-            titleRu = "1-2 Лагерь бандитов — Засада на тракте",
-            titleEn = "1-2 Bandit Camp — Ambush on the Road",
+            titleRu = "1-2 Лагерь бандитов — Засада",
+            titleEn = "1-2 Bandit Camp — Ambush",
             backgroundRes = R.drawable.bg_brunhilde,
             lines = listOf(
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Пригнитесь! Костры дымят прямо поперёк южного тракта. Это стоянка лесных налётчиц.",
-                    textEn = "Keep low! Campfires are smoking right across the southern road. That's a forest raiders' camp."
+                    textRu = "Кажется, мы у моего лагеря. Но что-то тут не так.",
+                    textEn = "Looks like we've reached my camp. Something feels off here, though."
                 ),
                 StoryLine(
-                    speakerId = "berta",
-                    speakerNameRu = "Берта",
-                    speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Ой, да какие они грозные? Стоят как заворожённые! Может, им просто не хватает хорошего метеоритного дождика?",
-                    textEn = "Oh, how scary can they be? They're standing around in a trance! Maybe they just need a proper meteor shower?"
+                    textRu = "Это демоны! Я чувствую тёмную энергию от них.",
+                    textEn = "Those are demons! I feel dark energy radiating off them."
                 ),
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Нет, взгляни на их глаза — лагерь окутан тёмной дымкой. Пробиваем заслон с флангов, {player}, прикрою первую линию щитом!",
-                    textEn = "No, look at their eyes — a dark haze hangs over the camp. Break through on the flanks, {player}, I'll shield the front line!"
+                    textRu = "Видимо, придётся брать штурмом. Вперёд!",
+                    textEn = "Seems we'll have to storm our way through. Forward!"
                 )
             )
         ),
@@ -170,40 +150,33 @@ object StoryRepository {
             stageId = 102,
             stageNumber = 2,
             trigger = StoryTrigger.AFTER_VICTORY,
-            titleRu = "1-2 Лагерь бандитов — Найденные карты",
-            titleEn = "1-2 Bandit Camp — Stolen Maps",
+            titleRu = "1-2 Лагерь бандитов — Найденная карта",
+            titleEn = "1-2 Bandit Camp — The Found Map",
             backgroundRes = R.drawable.bg_brunhilde,
             lines = listOf(
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Смотрите, в шатре валялись потрёпанные карты Южного королевства. Кто-то подкупил или одурманил банду, чтобы перекрыть переправу.",
-                    textEn = "Look here — tattered maps of the Southern Kingdom inside their tent. Someone bribed or bewitched them to seal off this crossing."
+                    textRu = "Смотрите, в шатре валялась карта Аврезии. Она нам очень поможет.",
+                    textEn = "Look — a map of Avresia was lying inside the tent. It will help us greatly."
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
                     side = SpeakerSide.RIGHT,
-                    textRu = "И следы ведут глубже в чащу. Лес шепчет недоброе — впереди его берегиня, и вряд ли она встретит нас с чаем.",
-                    textEn = "And the trail leads deeper into the thicket. The forest whispers uneasily — its guardian lies ahead, and she won't greet us with tea."
+                    textRu = "Зачем демонам карта? Чёрт! Они тоже охотятся за амулетами!",
+                    textEn = "Why would demons need a map? Damn! They're hunting the amulets too!"
                 ),
                 StoryLine(
-                    speakerId = "vasilisa",
-                    speakerNameRu = "Василиса",
-                    speakerNameEn = "Vasilisa",
-                    speakerRoleRu = "Царица Ночи",
-                    speakerRoleEn = "Queen of the Night",
-                    side = SpeakerSide.RIGHT,
-                    textRu = "Ночные тени уже донесли мне запах чужой магии в кронах. Будьте начеку, {player}.",
-                    textEn = "Night shadows already carry the scent of restless magic in the canopy. Stay sharp, {player}.",
-                    conditionHeroIdInDeck = "vasilisa"
+                    speakerId = "berta",
+                    speakerNameRu = "Берта",
+                    speakerNameEn = "Berta",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Ой, девочки. Надо торопиться, пока эти твари не обогнали нас!",
+                    textEn = "Oh no, girls! We have to hurry before those fiends beat us to them!"
                 )
             )
         ),
@@ -216,38 +189,48 @@ object StoryRepository {
             stageNumber = 3,
             trigger = StoryTrigger.BEFORE_BATTLE,
             titleRu = "1-3 Чаща Безымянного леса — Лесная целительница",
-            titleEn = "1-3 Nameless Forest Thicket — The Forest Healer",
+            titleEn = "1-3 Nameless Forest Thicket — Forest Healer",
             backgroundRes = R.drawable.bg_iva,
             lines = listOf(
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Постойте! Это же Безымянный лес, мой родной край... А среди ветвей — Ива! Эй, Ива, это мы!",
-                    textEn = "Wait! This is the Nameless Forest, my home... And there among the branches — it's Iva! Hey, Iva, it's us!"
+                    textRu = "Ива? Это ты? Не бойся, мы не демоны.",
+                    textEn = "Iva? Is that you? Don't be afraid, we aren't demons."
                 ),
                 StoryLine(
                     speakerId = "iva",
                     speakerNameRu = "Ива",
                     speakerNameEn = "Iva",
-                    speakerRoleRu = "Лесная целительница",
-                    speakerRoleEn = "Forest Healer",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Не подходите! Лес задыхается от копоти и лжи! Демоны уже приходили в обличье путников — я никому не дам тронуть рощу!",
-                    textEn = "Stay back! The woods are choking on soot and deceit! Demons have already walked here wearing travelers' faces — I'll let no one harm the grove!"
+                    textRu = "А что их бояться! Это от людей много проблем.",
+                    textEn = "Why fear demons? It's humans who bring all the trouble!"
                 ),
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Словами сквозь морок не пробиться. Придётся остановить её бережно, но решительно!",
-                    textEn = "Words won't pierce the haze. We must stop her carefully, yet decisively!"
+                    textRu = "Что она несёт? Бруни, она всегда была такой?",
+                    textEn = "What is she talking about? Bruni, has she always been like this?"
+                ),
+                StoryLine(
+                    speakerId = "brunhilde",
+                    speakerNameRu = "Брунгильда",
+                    speakerNameEn = "Brunhilde",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Ива — моя сестра. Она бежала из лагеря, не желая подлечивать моих друзей. Но такой я её вижу впервые.",
+                    textEn = "Iva is my sister. She fled camp refusing to heal my companions, yet I've never seen her act like this before."
+                ),
+                StoryLine(
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
+                    side = SpeakerSide.RIGHT,
+                    textRu = "Видимо, придётся кулаками выбить всю дурь из её головы. Вперёд!",
+                    textEn = "Looks like we'll have to knock that nonsense out of her head the hard way. Forward!"
                 )
             )
         ),
@@ -265,31 +248,41 @@ object StoryRepository {
                     speakerId = "iva",
                     speakerNameRu = "Ива",
                     speakerNameEn = "Iva",
-                    speakerRoleRu = "Лесная целительница",
-                    speakerRoleEn = "Forest Healer",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Ах... туман отступил. Брунгильда! Простите меня, девочки... Я и впрямь думала, что это новая уловка разлома.",
-                    textEn = "Ah... the mist has lifted. Brunhilde! Forgive me, everyone... I truly thought you were another illusion from the rift."
+                    textRu = "Ах... Что это было, я словно вышла из тумана.",
+                    textEn = "Ah... What happened? It feels like I just stepped out of a fog."
+                ),
+                StoryLine(
+                    speakerId = "brunhilde",
+                    speakerNameRu = "Брунгильда",
+                    speakerNameEn = "Brunhilde",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Сестра, мы освободили тебя от чар демонов. Они уже повсюду.",
+                    textEn = "Sister, we freed you from the demons' hex. Those fiends are everywhere now."
                 ),
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.LEFT,
-                    textRu = "Не переживай! Я даже специально била вполсилы, чтобы не подпалить твои любимые папоротники!",
-                    textEn = "Don't worry! I even held back my sparks so I wouldn't scorch your favorite ferns!"
+                    textRu = "Не переживай! Я специально била вполсилы, чтобы не подпалить твои любимые папоротники!",
+                    textEn = "Don't worry! I held back on purpose so I wouldn't singe your favorite ferns!"
+                ),
+                StoryLine(
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
+                    side = SpeakerSide.RIGHT,
+                    textRu = "Присоединяйся к нам, мы остановим зло, вылезшее из-под земли близ Патрея!",
+                    textEn = "Join us — together we'll stop the evil crawling out from beneath Mount Patreya!"
                 ),
                 StoryLine(
                     speakerId = "iva",
                     speakerNameRu = "Ива",
                     speakerNameEn = "Iva",
-                    speakerRoleRu = "Лесная целительница",
-                    speakerRoleEn = "Forest Healer",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Позвольте мне перевязать ваши ссадины. И знайте: на границе Юга неспокойно — стража Рэдвола закрыла тракт и готовится к обороне. Я догоню вас, как только успокою лес!",
-                    textEn = "Let me tend to your wounds. And beware: the southern border is tense — Redwall's guard sealed the road and braced for siege. I'll catch up as soon as the grove is safe!"
+                    textRu = "Мне надо уладить дела в лесу, и я присоединюсь к вам. А пока, давайте я обработаю ваши раны, девочки.",
+                    textEn = "I need to settle things in the woods first, then I'll catch up. For now, let me tend your wounds, girls."
                 )
             )
         ),
@@ -301,39 +294,41 @@ object StoryRepository {
             stageId = 104,
             stageNumber = 4,
             trigger = StoryTrigger.BEFORE_BATTLE,
-            titleRu = "1-4 На границе Южного королевства — Закрытый кордон",
-            titleEn = "1-4 Southern Kingdom Border — Sealed Outpost",
+            titleRu = "1-4 На границе Южного королевства — Выход из леса",
+            titleEn = "1-4 Southern Kingdom Border — Out of the Woods",
             backgroundRes = R.drawable.bg_iva,
             lines = listOf(
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Впереди пограничный пост. Мы идём с миром и несем весть о разломе у вулкана Патрея — пропустите отряд {player}!",
-                    textEn = "Border outpost ahead! We come in peace bearing urgent word of the rift at Mount Patreya — let {player}'s squad pass!"
+                    textRu = "Когда уже лес закончится, Бруни? Я устала выливать воду из сапог!",
+                    textEn = "When does this forest finally end, Bruni? I'm tired of pouring water out of my boots!"
                 ),
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Ой-ой, похоже, у них строгий приказ вообще никого не пускать с севера! Смотрите, как блестят копья на заставе!",
-                    textEn = "Uh-oh, looks like they have strict orders to turn back everyone from the north! Look at all those raised spears at the outpost!"
+                    textRu = "Тебя бы в Храм Огня, там ты сразу поймёшь цену воде!",
+                    textEn = "Try visiting the Temple of Fire — you'd learn the true value of water pretty fast!"
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
+                    side = SpeakerSide.RIGHT,
+                    textRu = "Девочки, не ссорьтесь! *Разнимая Берту и Ольгу*. Демоны этого и хотят.",
+                    textEn = "Girls, stop bickering! *Separating Berta and Olga* That's exactly what the demons want."
+                ),
+                StoryLine(
+                    speakerId = "brunhilde",
+                    speakerNameRu = "Брунгильда",
+                    speakerNameEn = "Brunhilde",
                     side = SpeakerSide.LEFT,
-                    textRu = "Когда люди напуганы оборотнями, дипломатия бессильна. Снесём заслон аккуратно, но быстро.",
-                    textEn = "When mortals fear shapeshifters, diplomacy fails. Let's sweep this blockade aside — swiftly and cleanly."
+                    textRu = "Мы почти вышли. Будьте готовы, я слышала шорох в кустах.",
+                    textEn = "We're nearly out. Stay sharp — I just heard rustling in the bushes."
                 )
             )
         ),
@@ -344,28 +339,32 @@ object StoryRepository {
             stageNumber = 4,
             trigger = StoryTrigger.AFTER_VICTORY,
             titleRu = "1-4 На границе Южного королевства — Впереди Рэдвол",
-            titleEn = "1-4 Southern Kingdom Border — Redwall on the Horizon",
+            titleEn = "1-4 Southern Kingdom Border — Redwall Ahead",
             backgroundRes = R.drawable.bg_iva,
             lines = listOf(
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Кордон прорван! За холмом уже виднеются красные башни Рэдвола — впечатляющая крепость.",
-                    textEn = "Blockade broken! Over the ridge, Redwall's crimson towers are already rising — what a fortress."
+                    textRu = "Демоны разбежались кто куда!",
+                    textEn = "The demons scattered in every direction!"
                 ),
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Стены высокие, зато и сокровищница короля Людвига наверняка блестит так, что видно издалека! Идём скорее!",
-                    textEn = "Tall walls mean King Ludwig's treasury probably gleams from miles away! Let's hurry!"
+                    textRu = "Отлично, давайте уже выйдем из леса. Он и вправду кажется бесконечным.",
+                    textEn = "Great, let's get out of these woods already. They really feel endless."
+                ),
+                StoryLine(
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Надеюсь, Алиса не примет нас за демонов.",
+                    textEn = "Let's just hope Alice doesn't mistake us for demons."
                 )
             )
         ),
@@ -377,39 +376,33 @@ object StoryRepository {
             stageId = 105,
             stageNumber = 5,
             trigger = StoryTrigger.BEFORE_BATTLE,
-            titleRu = "1-5 У стен Рэдвола — Авангард короля",
-            titleEn = "1-5 At Redwall's Gates — Royal Vanguard",
+            titleRu = "1-5 У стен Рэдвола — Демоны у стен",
+            titleEn = "1-5 At Redwall's Gates — Demons at the Walls",
             backgroundRes = R.drawable.bg_alisa,
             lines = listOf(
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Ворота Рэдвола закрыты, а на площади выстроен городской гарнизон. Приготовьтесь к плотному бою!",
-                    textEn = "Redwall's gates are barred and the city garrison stands lined across the square. Brace for a tough clash!"
+                    textRu = "Ворота Рэдвола закрыты, но кто-то нас поджидает снаружи.",
+                    textEn = "Redwall's gates are shut, yet someone is waiting for us outside."
                 ),
                 StoryLine(
                     speakerId = "witch",
                     speakerNameRu = "Моргана",
                     speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Чувствуете, как звенит воздух? Кто-то уже шепнул местным, будто северянки идут грабить южную казну.",
-                    textEn = "Feel that hum in the air? Someone already whispered to the locals that northerners marched here to plunder their vault."
+                    textRu = "Видимо, демоны уже шепнули местным, будто северянки идут грабить южную казну, а не они.",
+                    textEn = "Seems the demons already whispered to the locals that northerners are coming to rob the southern treasury instead of them."
                 ),
                 StoryLine(
                     speakerId = "brunhilde",
                     speakerNameRu = "Брунгильда",
                     speakerNameEn = "Brunhilde",
-                    speakerRoleRu = "Охотница Запада",
-                    speakerRoleEn = "Huntress of the West",
                     side = SpeakerSide.LEFT,
-                    textRu = "Ну, после прорыва поговорим по душам. Вперёд, {player}, покажем южанкам северный напор!",
-                    textEn = "Well, we'll talk things over once we break through. Forward, {player}, let's show the southerners some grit!"
+                    textRu = "Злодейство! Мы должны забрать амулет первыми!",
+                    textEn = "Pure villainy! We have to claim that amulet first!"
                 )
             )
         ),
@@ -420,28 +413,24 @@ object StoryRepository {
             stageNumber = 5,
             trigger = StoryTrigger.AFTER_VICTORY,
             titleRu = "1-5 У стен Рэдвола — Путь к сокровищнице",
-            titleEn = "1-5 At Redwall's Gates — Path to the Vault",
+            titleEn = "1-5 At Redwall's Gates — Path to the Treasury",
             backgroundRes = R.drawable.bg_alisa,
             lines = listOf(
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.LEFT,
-                    textRu = "Ура, ворота распахнулись! Слышите этот тяжёлый звон стали внутри дворца?",
-                    textEn = "Hurrah, the gates swung wide! Hear that heavy ring of steel inside the palace?"
+                    textRu = "Ура, путь в город открыт! И куда нам теперь, Моргана?",
+                    textEn = "Hooray, the way into the city is open! Where do we go now, Morgana?"
                 ),
                 StoryLine(
-                    speakerId = "olga",
-                    speakerNameRu = "Ольга",
-                    speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
                     side = SpeakerSide.RIGHT,
-                    textRu = "Это не обычная стража. Порог сокровищницы охраняет лучшая валькирия короля Людвига — сама Алиса. Соберитесь с силами!",
-                    textEn = "That is no ordinary guard. King Ludwig's finest Valkyrie — Alice herself — stands before the treasury threshold. Steel yourselves!"
+                    textRu = "Прямиком во дворец. В его самое сердце.",
+                    textEn = "Straight to the palace. Right into its very heart."
                 )
             )
         ),
@@ -461,54 +450,35 @@ object StoryRepository {
                     speakerId = "alisa",
                     speakerNameRu = "Алиса",
                     speakerNameEn = "Alice",
-                    speakerRoleRu = "Воительница Юга",
-                    speakerRoleEn = "Warrior of the South",
                     side = SpeakerSide.RIGHT,
                     isBossSpeaker = true,
-                    textRu = "Ни шагу дальше! Вы пробили ворота Рэдвола и явились за Амулетом Юга. Пока я дышу, ни одна лазутчица не коснётся святыни Людвига!",
-                    textEn = "Not one step further! You breached Redwall's gates and came for the Amulet of the South. While I draw breath, no intruder touches Ludwig's relic!"
+                    textRu = "Ни шагу дальше, демоны! Южане так просто не сдаются!",
+                    textEn = "Not one step further, demons! Southerners don't surrender that easily!"
                 ),
                 StoryLine(
-                    speakerId = "olga",
-                    speakerNameRu = "Ольга",
-                    speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
+                    speakerId = "witch",
+                    speakerNameRu = "Моргана",
+                    speakerNameEn = "Morgana",
                     side = SpeakerSide.LEFT,
-                    textRu = "Алиса, опомнись! У вулкана Патрея открылся разлом, демоны сеют распри между королевствами. Амулет нужен, чтобы спасти всю Аврезию!",
-                    textEn = "Alice, listen! A rift tore open at Mount Patreya, and demons sow strife between our kingdoms. We need the amulet to save all of Avresia!"
+                    textRu = "Алиса, опомнись! Мы пришли не грабить сокровищницу, а сберечь амулет от сил зла!",
+                    textEn = "Alice, come to your senses! We didn't come to rob the treasury — we came to safeguard the amulet from evil!"
                 ),
                 StoryLine(
                     speakerId = "alisa",
                     speakerNameRu = "Алиса",
                     speakerNameEn = "Alice",
-                    speakerRoleRu = "Воительница Юга",
-                    speakerRoleEn = "Warrior of the South",
                     side = SpeakerSide.RIGHT,
                     isBossSpeaker = true,
                     textRu = "Хватит речей! Голоса шептали мне, что самозванки прикроются сказками о демонах. Докажите свою честь в бою!",
                     textEn = "Enough talk! Whispers warned me impostors would hide behind tales of demons. Prove your honor in battle!"
                 ),
                 StoryLine(
-                    speakerId = "witch",
-                    speakerNameRu = "Моргана",
-                    speakerNameEn = "Morgana",
-                    speakerRoleRu = "Болотная Ведьма",
-                    speakerRoleEn = "Swamp Witch",
+                    speakerId = "olga",
+                    speakerNameRu = "Ольга",
+                    speakerNameEn = "Olga",
                     side = SpeakerSide.LEFT,
-                    textRu = "На ней печать иллюзии — пока не собьём пыл в честной схватке, она нас не услышит. Все к бою, {player}!",
-                    textEn = "She's clouded by a whisper-hex — until we best her in an honest fight, she won't hear us. Ready weapons, {player}!"
-                ),
-                StoryLine(
-                    speakerId = "kadru",
-                    speakerNameRu = "Кадру",
-                    speakerNameEn = "Kadru",
-                    speakerRoleRu = "Королева Ядов",
-                    speakerRoleEn = "Queen of Venoms",
-                    side = SpeakerSide.LEFT,
-                    textRu = "Какая упрямая валькирия... Что ж, Тартар любит тех, кто ломается с таким звоном.",
-                    textEn = "What a stubborn Valkyrie... Good. Tartarus loves breaking proud shields.",
-                    conditionHeroIdInDeck = "kadru"
+                    textRu = "Все слышали? Она сама напросилась на взбучку!",
+                    textEn = "Everyone heard that? She practically asked for a thrashing!"
                 )
             )
         ),
@@ -526,43 +496,60 @@ object StoryRepository {
                     speakerId = "alisa",
                     speakerNameRu = "Алиса",
                     speakerNameEn = "Alice",
-                    speakerRoleRu = "Воительница Юга",
-                    speakerRoleEn = "Warrior of the South",
                     side = SpeakerSide.RIGHT,
                     expressionLevel = 8,
-                    textRu = "Фух... Вы дрались честно и не тронули ни единой лишней монеты в казне. Пелена спала с глаз... Простите, что усомнилась в вас.",
-                    textEn = "Huff... You fought with honor and didn't touch a single coin in the vault. The veil has lifted from my eyes... Forgive me for doubting you."
-                ),
-                StoryLine(
-                    speakerId = "alisa",
-                    speakerNameRu = "Алиса",
-                    speakerNameEn = "Alice",
-                    speakerRoleRu = "Воительница Юга",
-                    speakerRoleEn = "Warrior of the South",
-                    side = SpeakerSide.RIGHT,
-                    expressionLevel = 8,
-                    textRu = "Вот — Амулет Юга. Король Людвиг доверил его мне для защиты королевства, и сейчас его место — у вас, {player}. А скоро и мой молот будет к вашим услугам!",
-                    textEn = "Here — the Amulet of the South. King Ludwig entrusted it to me to guard the realm, and right now it belongs with you, {player}. Soon my hammer will stand beside you too!"
+                    textRu = "Я вижу, что вы настоящие... Будто пелена с глаз сошла. Моргана, извини меня. Берите амулет, он ваш.",
+                    textEn = "I see now that you're real... It's like a veil lifted from my eyes. Morgana, forgive me. Take the amulet — it's yours."
                 ),
                 StoryLine(
                     speakerId = "berta",
                     speakerNameRu = "Берта",
                     speakerNameEn = "Berta",
-                    speakerRoleRu = "Озорная Пиромантка",
-                    speakerRoleEn = "Mischievous Pyromancer",
                     side = SpeakerSide.LEFT,
-                    textRu = "Ура! Первый из четырёх амулетов наш! Куда теперь? Говорят, в Восточном королевстве в Розвиле есть потрясающая пекарня... и какая-то грозная королева Власта!",
-                    textEn = "Yay! The first of the four amulets is ours! Where next? They say Roseville in the Eastern Kingdom has an amazing bakery... and a rather fierce Queen Vlasta!"
+                    textRu = "Красивая подвеска. А сколько силы в ней!",
+                    textEn = "What a beautiful pendant. And feel how much power is inside it!"
                 ),
                 StoryLine(
                     speakerId = "olga",
                     speakerNameRu = "Ольга",
                     speakerNameEn = "Olga",
-                    speakerRoleRu = "Рыцарь Севера",
-                    speakerRoleEn = "Knight of the North",
                     side = SpeakerSide.LEFT,
-                    textRu = "Верно. Наш следующий шаг — Восток и Амулет Востока. Отправляемся, отряд!",
-                    textEn = "Right. Our next objective is the East and the Amulet of the East. Forward, squad!"
+                    textRu = "Алиса, присоединяйся к нам.",
+                    textEn = "Alice, join our squad."
+                ),
+                StoryLine(
+                    speakerId = "alisa",
+                    speakerNameRu = "Алиса",
+                    speakerNameEn = "Alice",
+                    side = SpeakerSide.RIGHT,
+                    expressionLevel = 8,
+                    textRu = "У меня нет выбора. Король вряд ли помилует меня после того, как у него забрали амулет.",
+                    textEn = "I don't have much choice. The king is unlikely to pardon me after losing the amulet from his treasury."
+                ),
+                StoryLine(
+                    speakerId = "alisa",
+                    speakerNameRu = "Алиса",
+                    speakerNameEn = "Alice",
+                    side = SpeakerSide.RIGHT,
+                    expressionLevel = 8,
+                    textRu = "На востоке у королевы Власты тоже есть амулет.",
+                    textEn = "In the East, Queen Vlasta holds another amulet."
+                ),
+                StoryLine(
+                    speakerId = "iva",
+                    speakerNameRu = "Ива",
+                    speakerNameEn = "Iva",
+                    side = SpeakerSide.RIGHT,
+                    textRu = "Ребята, я вижу, что вы справились без меня. Но я с вами!",
+                    textEn = "Everyone, I see you managed without me — but I'm with you now!"
+                ),
+                StoryLine(
+                    speakerId = "berta",
+                    speakerNameRu = "Берта",
+                    speakerNameEn = "Berta",
+                    side = SpeakerSide.LEFT,
+                    textRu = "Вместе будет веселее. Вперёд!",
+                    textEn = "It'll be much more fun together. Onward!"
                 )
             )
         )
@@ -612,34 +599,103 @@ object StoryRepository {
         return stage != null && stage.stars > 0
     }
 
-    fun getBossMidBattleLine(campaignStageId: Int?, bossCard: BattleCard): String {
+    fun getBossMidBattleExchange(campaignStageId: Int?, bossCard: BattleCard): List<HeroBattleQuote> {
         val isEn = GameLocaleState.isEnglish
+        val bossFace = resolveHeroFaceDrawableRes(bossCard.portraitHeroId, bossCard.imageRes, bossCard.level)
         return when (campaignStageId) {
-            106 -> if (isEn) {
-                "Strong... Yet Redwall's shield won't fall! Could it be you truly aren't here to plunder?.."
-            } else {
-                "Сильны... Но щит Рэдвола не падёт! Неужели вы и правда пришли не грабить?.."
-            }
-            206 -> if (isEn) {
-                "How dare you bruise my crimson roses?! Guards — off with their heads!"
-            } else {
-                "Как вы смеете мять мои алые розы?! Стража — голову с плеч!"
-            }
-            306 -> if (isEn) {
-                "My frozen throne does not crack so easily... Taste the true blizzard of Gleden!"
-            } else {
-                "Ледяной трон не дрогнет от таких ударов... Почувствуйте настоящую стужу Глэдена!"
-            }
-            406 -> if (isEn) {
-                "Impressive, mortals! Let's see how long you last once the Rift burns at full fury!"
-            } else {
-                "Впечатляет, смертные! Посмотрим, надолго ли вас хватит, когда Разлом вспыхнет в полную мощь!"
-            }
-            else -> if (isEn) {
-                "Not bad, ${bossCard.localizedName()} won't surrender without a fierce final stand!"
-            } else {
-                "Неплохо! Но так просто этот рубеж я не отдам!"
-            }
+            106 -> listOf(
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) "No! I won't surrender that easily!" else "Нет! Я так просто не сдамся!",
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                ),
+                HeroBattleQuote(
+                    heroId = "witch",
+                    heroName = if (isEn) "Morgana" else "Моргана",
+                    heroLevel = 1,
+                    imageRes = resolveHeroFaceDrawableRes("witch", R.drawable.hero_witch_face, 1),
+                    text = if (isEn) "Alice, we are not your enemies!" else "Алиса, мы тебе не враги!",
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = false
+                ),
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) "Not a chance. I always fight to the very end!" else "Ну уж нет. Я всегда иду до конца!",
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                )
+            )
+            206 -> listOf(
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) {
+                        "How dare you trample my crimson roses?! Guards — off with their heads!"
+                    } else {
+                        "Как вы смеете мять мои алые розы?! Стража — голову с плеч!"
+                    },
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                )
+            )
+            306 -> listOf(
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) {
+                        "Feel the true chill of the North!"
+                    } else {
+                        "Почувствуйте настоящую стужу Севера!"
+                    },
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                )
+            )
+            406 -> listOf(
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) {
+                        "Impressive, mortals! Let's see how long you last!"
+                    } else {
+                        "Впечатляет, смертные! Посмотрим, надолго ли вас хватит!"
+                    },
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                )
+            )
+            else -> listOf(
+                HeroBattleQuote(
+                    heroId = bossCard.portraitHeroId,
+                    heroName = bossCard.localizedName(),
+                    heroLevel = bossCard.level,
+                    imageRes = bossFace,
+                    text = if (isEn) {
+                        "Not bad, ${bossCard.localizedName()} won't surrender without a fierce final stand!"
+                    } else {
+                        "Неплохо! Но так просто этот рубеж я не отдам!"
+                    },
+                    context = QuoteContext.BATTLE_START,
+                    isBossLine = true
+                )
+            )
         }
+    }
+
+    fun getBossMidBattleLine(campaignStageId: Int?, bossCard: BattleCard): String {
+        return getBossMidBattleExchange(campaignStageId, bossCard).firstOrNull()?.text ?: ""
     }
 }

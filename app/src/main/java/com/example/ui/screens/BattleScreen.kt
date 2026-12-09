@@ -75,7 +75,11 @@ fun BattleScreen(
 ) {
     var showSurrenderConfirmDialog by remember { mutableStateOf(false) }
     var dismissedStartQuote by remember(battleState.battleStartQuote) { mutableStateOf(false) }
-    var dismissedBossQuote by remember(battleState.bossMidBattleQuote) { mutableStateOf(false) }
+    val bossQuoteSequence = remember(battleState.bossMidBattleQuotes, battleState.bossMidBattleQuote) {
+        battleState.bossMidBattleQuotes.ifEmpty { listOfNotNull(battleState.bossMidBattleQuote) }
+    }
+    var bossQuoteIndex by remember(bossQuoteSequence) { mutableStateOf(0) }
+    var dismissedBossQuote by remember(bossQuoteSequence) { mutableStateOf(false) }
     var reservePickerSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(battleState.phase, battleState.coliseumReserveCount) {
@@ -91,10 +95,15 @@ fun BattleScreen(
         }
     }
 
-    LaunchedEffect(battleState.bossMidBattleQuote) {
-        if (battleState.bossMidBattleQuote != null && !dismissedBossQuote) {
-            delay(4200L)
-            dismissedBossQuote = true
+    LaunchedEffect(bossQuoteSequence, bossQuoteIndex, dismissedBossQuote) {
+        if (bossQuoteSequence.isNotEmpty() && !dismissedBossQuote) {
+            val stepDelay = if (bossQuoteSequence.size > 1) 3600L else 4200L
+            delay(stepDelay)
+            if (bossQuoteIndex < bossQuoteSequence.lastIndex) {
+                bossQuoteIndex += 1
+            } else {
+                dismissedBossQuote = true
+            }
         }
     }
 
@@ -452,7 +461,8 @@ fun BattleScreen(
 
         // BATTLE START HEROINE QUOTE BANNER
         val startQuote = battleState.battleStartQuote
-        val isShowingBossQuote = battleState.bossMidBattleQuote != null && !dismissedBossQuote
+        val currentBossQuote = bossQuoteSequence.getOrNull(bossQuoteIndex)
+        val isShowingBossQuote = currentBossQuote != null && !dismissedBossQuote
         AnimatedVisibility(
             visible = startQuote != null &&
                 !dismissedStartQuote &&
@@ -475,9 +485,8 @@ fun BattleScreen(
         }
 
         // BOSS MID-BATTLE DIALOGUE BANNER (triggers at <= 50% Boss HP without pausing combat)
-        val bossQuote = battleState.bossMidBattleQuote
         AnimatedVisibility(
-            visible = bossQuote != null &&
+            visible = currentBossQuote != null &&
                 !dismissedBossQuote &&
                 battleState.phase != BattlePhase.VICTORY &&
                 battleState.phase != BattlePhase.DEFEAT,
@@ -487,11 +496,17 @@ fun BattleScreen(
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 12.dp, vertical = 72.dp)
         ) {
-            if (bossQuote != null) {
+            if (currentBossQuote != null) {
                 HeroQuoteBanner(
-                    quote = bossQuote,
-                    isBossQuote = true,
-                    onClick = { dismissedBossQuote = true },
+                    quote = currentBossQuote,
+                    isBossQuote = if (battleState.bossMidBattleQuotes.isNotEmpty()) currentBossQuote.isBossLine else true,
+                    onClick = {
+                        if (bossQuoteIndex < bossQuoteSequence.lastIndex) {
+                            bossQuoteIndex += 1
+                        } else {
+                            dismissedBossQuote = true
+                        }
+                    },
                     modifier = Modifier.testTag("boss_mid_battle_quote_banner")
                 )
             }

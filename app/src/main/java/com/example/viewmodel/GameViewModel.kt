@@ -239,6 +239,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             chapter.copy(stages = updatedStages)
         }
         _campaignChapters.value = restoredChapters
+        syncMissingAmuletsFromClearedStages()
 
         updateCampaignStageLocks(loadedProfile.level)
         checkCampaign100Completion()
@@ -248,6 +249,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         refreshDailyQuestsIfNeeded()
         checkDailyLoginBonus()
         checkForAppUpdates(manual = false)
+    }
+
+    private fun syncMissingAmuletsFromClearedStages() {
+        val clearedStageIds = _campaignChapters.value
+            .flatMap { it.stages }
+            .filter { it.stars > 0 }
+            .map { it.id }
+            .toSet()
+        val expectedAmulets = buildList {
+            if (106 in clearedStageIds) add("amulet_south")
+            if (206 in clearedStageIds) add("amulet_east")
+            if (306 in clearedStageIds) add("amulet_north")
+            if (404 in clearedStageIds) add("amulet_west")
+        }
+        if (expectedAmulets.isEmpty()) return
+        val currentProfile = _playerProfile.value
+        val missing = expectedAmulets.filter { it !in currentProfile.foundAmulets }
+        if (missing.isNotEmpty()) {
+            val updated = currentProfile.copy(foundAmulets = currentProfile.foundAmulets + missing)
+            _playerProfile.value = updated
+            repository.savePlayerProfile(updated)
+        }
     }
 
     fun checkAndRegenerateArenaKeys() {
@@ -1871,6 +1894,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             sanitizeHeroArtifacts()
+            syncMissingAmuletsFromClearedStages()
             updateCampaignStageLocks(profile.level)
             checkCampaign100Completion()
             checkAndUnlockHeroes(profile.level)
@@ -2058,7 +2082,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             else -> true
         }
 
-        val foundAmulet = if (!isRepeat && !hasAmuletAlready) {
+        val foundAmulet = if (!isRaid && !hasAmuletAlready) {
             when (stage.id) {
                 106 -> DiscoveredAmulet(
                     "amulet_south",

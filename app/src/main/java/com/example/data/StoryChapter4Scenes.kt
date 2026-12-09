@@ -15,7 +15,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageNumber = 1,
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "4-1 В лесах Северного Царства — Тревога чащи",
-        titleEn = "4-1 Northern Woods — Unrest in the Grove",
+        titleEn = "4-1 Northern Kingdom Woods — Unrest in the Grove",
         backgroundRes = R.drawable.bg_leya,
         lines = listOf(
             StoryLine(
@@ -32,15 +32,15 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Iva",
                 side = SpeakerSide.LEFT,
                 textRu = "Лея, послушай! Мы идём запечатать Адский Разлом, чтобы спасти и твои деревья тоже!",
-                textEn = "Leya, listen! We're marching to seal the Hellish Rift and save your ancient trees too!"
+                textEn = "Leya, listen! We're marching to seal the Hellish Rift and save your trees too!"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Ярость леса сейчас слишком велика. Придётся остановить её отряд и доказать свои намерения!",
-                textEn = "The forest's fury runs too high right now. We must hold back her pack and prove our resolve!"
+                textRu = "Видимо, придётся доказать, что мы не зло. К оружию!",
+                textEn = "Looks like we must prove we aren't evil. To arms!"
             )
         )
     ),
@@ -50,8 +50,8 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageId = 401,
         stageNumber = 1,
         trigger = StoryTrigger.AFTER_VICTORY,
-        titleRu = "4-1 В лесах Северного Царства — Союзница леса",
-        titleEn = "4-1 Northern Woods — Ally of the Forest",
+        titleRu = "4-1 В лесах Северного Царства — Союзница из леса",
+        titleEn = "4-1 Northern Kingdom Woods — Ally from the Woods",
         backgroundRes = R.drawable.bg_leya,
         lines = listOf(
             StoryLine(
@@ -59,16 +59,16 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Лея",
                 speakerNameEn = "Leya",
                 side = SpeakerSide.RIGHT,
-                textRu = "Ваши клинки не злые... Корни чувствуют в вас три амулета стихий. Идите к Болотному морю — тропы снова открыты.",
-                textEn = "Your blades carry no malice... The roots sense three elemental amulets within your pack. Head to the Swamp Sea — the trails lie open."
+                textRu = "Корни сказали мне, что у вас три амулета стихий. Идите через Болотное море — там безопаснее.",
+                textEn = "The roots told me you carry three elemental amulets. Travel by way of the Swamp Sea — it's safer there."
             ),
             StoryLine(
-                speakerId = "brunhilde",
-                speakerNameRu = "Брунгильда",
-                speakerNameEn = "Brunhilde",
+                speakerId = "witch",
+                speakerNameRu = "Моргана",
+                speakerNameEn = "Morgana",
                 side = SpeakerSide.LEFT,
-                textRu = "Спасибо, Лея! Наш путь снова проходит мимо родной хижины Морганы.",
-                textEn = "Thank you, Leya! Our route swings right back past Morgana's old cottage."
+                textRu = "Снова в родные болота!",
+                textEn = "Back to my home swamps once again!"
             )
         )
     ),
@@ -89,16 +89,16 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Моргана",
                 speakerNameEn = "Morgana",
                 side = SpeakerSide.LEFT,
-                textRu = "Смотрите на воду Болотного Моря! Разлом у Патрея уже совсем близко, и демоны снова сплели наших двойников прямо у меня под порогом.",
-                textEn = "Look at the Swamp Sea waters! Patreya's rift is pulsing close now, and demons wove fresh doppelgangers right on my doorstep."
+                textRu = "Как будто и не уходила. Только вот демонов тут много, и они сильнее обычного!",
+                textEn = "Feels like I never left. Only now the swamp is swarming with demons — and they're stronger than usual!"
             ),
             StoryLine(
                 speakerId = "berta",
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.RIGHT,
-                textRu = "Ну уж нет! Мы уже давно не те новички с первого боя — сейчас эти тени разлетятся в искры!",
-                textEn = "Oh no you don't! We aren't the rookies from our first skirmish anymore — those shadows will scatter in sparks!"
+                textRu = "Но и мы не пугливые девчонки. Покажем им, где раки зимуют!",
+                textEn = "We aren't scared little girls anymore either! Let's show them what we're made of!"
             )
         )
     ),
@@ -113,12 +113,12 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         backgroundRes = R.drawable.bg_davina,
         lines = listOf(
             StoryLine(
-                speakerId = "witch",
-                speakerNameRu = "Моргана",
-                speakerNameEn = "Morgana",
+                speakerId = "berta",
+                speakerNameRu = "Берта",
+                speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Последний, четвёртый амулет — Амулет Запада — сокрыт в Западных чертогах за древним перевалом.",
-                textEn = "The fourth and final relic — the Amulet of the West — lies hidden inside the Western Halls beyond the ancient ridge."
+                textRu = "Последний, четвёртый амулет — Амулет Запада — он в Храме Света. Под надёжной охраной. Надеюсь.",
+                textEn = "The fourth and final relic — the Amulet of the West — rests in the Temple of Light. Under solid guard... I hope."
             ),
             StoryLine(
                 speakerId = "isolda",
@@ -126,7 +126,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Isolda",
                 side = SpeakerSide.RIGHT,
                 textRu = "Тогда не медлим ни минуты. Оттуда дорога ведёт прямо к Храмам Света и Огня.",
-                textEn = "Then waste not a heartbeat. From there, the path climbs straight toward the Temples of Light and Fire."
+                textEn = "Then waste not a minute. From there, the road climbs straight to the Temples of Light and Fire."
             )
         )
     ),
@@ -147,16 +147,16 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Брунгильда",
                 speakerNameEn = "Brunhilde",
                 side = SpeakerSide.LEFT,
-                textRu = "Вот и Западные чертоги — земля ветров, откуда я родом! Сторожевые духи испытывают всякого, кто тянется к четвёртому амулету.",
-                textEn = "Here stand the Western Halls — the wind-swept lands I hail from! Guardian spirits test anyone reaching for the fourth amulet."
+                textRu = "Ах, Западные чертоги! Земля охотников и воришек всех мастей, откуда я родом!",
+                textEn = "Ah, the Western Halls! Land of hunters and scoundrels of every stripe — where I hail from!"
             ),
             StoryLine(
                 speakerId = "alisa",
                 speakerNameRu = "Алиса",
                 speakerNameEn = "Alice",
                 side = SpeakerSide.RIGHT,
-                textRu = "Вместе со мной и щитами отряда {player} мы пройдём любое испытание! В атаку!",
-                textEn = "With my hammer and {player}'s squad beside us, no trial can break our line! Charge!"
+                textRu = "Жаль, что демоны нас и тут застали. К бою!",
+                textEn = "Shame the demons caught up with us here too. To battle!"
             )
         )
     ),
@@ -166,8 +166,8 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageId = 403,
         stageNumber = 3,
         trigger = StoryTrigger.AFTER_VICTORY,
-        titleRu = "4-3 Западные чертоги — Все четыре печати",
-        titleEn = "4-3 Western Halls — All Four Seals",
+        titleRu = "4-3 Западные чертоги — Дорога на Храм Света",
+        titleEn = "4-3 Western Halls — Road to the Temple of Light",
         backgroundRes = R.drawable.bg_leya_2,
         lines = listOf(
             StoryLine(
@@ -175,16 +175,24 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Брунгильда",
                 speakerNameEn = "Brunhilde",
                 side = SpeakerSide.LEFT,
-                textRu = "Есть! Амулет Запада у нас! Все четыре амулета сторон света наконец собраны вместе, {player}!",
-                textEn = "Got it! The Amulet of the West is ours! All four amulets of the cardinal directions are finally united, {player}!"
+                textRu = "Мне кажется, или демоны стали сильнее?",
+                textEn = "Is it just me, or are the demons growing stronger?"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.RIGHT,
-                textRu = "Теперь наш путь — в Храм Света. Нам понадобится благословение служительницы Эванды, прежде чем спускаться к вулкану.",
-                textEn = "Now we march to the Temple of Light. We'll need Nun Evanda's blessing before descending to the volcano."
+                textRu = "Видимо, они даром времени не теряют. Или же тут собрались самые крупные силы зла.",
+                textEn = "Clearly they haven't been wasting time — or else evil gathered its strongest forces here."
+            ),
+            StoryLine(
+                speakerId = "alisa",
+                speakerNameRu = "Алиса",
+                speakerNameEn = "Alice",
+                side = SpeakerSide.RIGHT,
+                textRu = "Если так, то кто их предводитель?",
+                textEn = "If so, who leads them?"
             )
         )
     ),
@@ -197,7 +205,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageNumber = 4,
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "4-4 Храм Света — Испытание веры",
-        titleEn = "4-4 Temple of Light — Trial of Light",
+        titleEn = "4-4 Temple of Light — Trial of Faith",
         backgroundRes = R.drawable.bg_evanda,
         lines = listOf(
             StoryLine(
@@ -205,16 +213,24 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Эванда",
                 speakerNameEn = "Evanda",
                 side = SpeakerSide.RIGHT,
-                textRu = "Стой, отряд {player}. Вы несёте четыре великих амулета к самому Адскому Разлому. Докажите под сводами Храма Света, что ваши сердца не дрогнут перед тьмой!",
-                textEn = "Halt, {player}'s squad. You carry four great amulets toward the Hellish Rift itself. Prove beneath the Temple of Light that your hearts won't falter!"
+                textRu = "Кто вы такие? Почему вы несёте три великих амулета?",
+                textEn = "Who are you? Why do you bear three great amulets?"
             ),
             StoryLine(
-                speakerId = "olga",
-                speakerNameRu = "Ольга",
-                speakerNameEn = "Olga",
+                speakerId = "vlasta",
+                speakerNameRu = "Власта",
+                speakerNameEn = "Vlasta",
                 side = SpeakerSide.LEFT,
-                textRu = "Мы прошли полмира ради спасения Аврезии, Эванда. Принимаем твое испытание со всей честью!",
-                textEn = "We crossed half the realm to save Avresia, Evanda. We accept your trial with full honor!"
+                textRu = "Мы хотим запечатать разлом.",
+                textEn = "We mean to seal the rift."
+            ),
+            StoryLine(
+                speakerId = "evanda",
+                speakerNameRu = "Эванда",
+                speakerNameEn = "Evanda",
+                side = SpeakerSide.RIGHT,
+                textRu = "Докажите под сводами Храма Света, что ваши сердца не дрогнули перед тьмой!",
+                textEn = "Prove beneath the vaults of the Temple of Light that your hearts have not faltered before darkness!"
             )
         )
     ),
@@ -224,8 +240,8 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageId = 404,
         stageNumber = 4,
         trigger = StoryTrigger.AFTER_VICTORY,
-        titleRu = "4-4 Храм Света — Благословение Эванды",
-        titleEn = "4-4 Temple of Light — Evanda's Blessing",
+        titleRu = "4-4 Храм Света — Все четыре печати",
+        titleEn = "4-4 Temple of Light — All Four Seals",
         backgroundRes = R.drawable.bg_evanda,
         lines = listOf(
             StoryLine(
@@ -234,16 +250,16 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Evanda",
                 side = SpeakerSide.RIGHT,
                 expressionLevel = 8,
-                textRu = "Свет отозвался на вашу стойкость. Я благословляю ваш поход — впереди Храм Огня и подножье Патрея, где уже пирует демоница Лилит.",
-                textEn = "The Light answered your resolve. Take my blessing — ahead stand the Temple of Fire and Mount Patreya's base, where demoness Lilith awaits."
+                textRu = "Я благословляю ваш поход и вручаю вам амулет — впереди Храм Огня и подножье Патрея, где уже пирует демоница Лилит.",
+                textEn = "I bless your quest and entrust the fourth amulet to you — ahead lie the Temple of Fire and Mount Patreya's base, where demoness Lilith feasts."
             ),
             StoryLine(
                 speakerId = "berta",
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Храм Огня... Мой родной дом! Скорее туда, девочки — пора вернуть ему покой!",
-                textEn = "The Temple of Fire... My home! Hurry, everyone — it's time to reclaim it!"
+                textRu = "Храм Огня... Мой родной дом! Скорее туда, девочки!",
+                textEn = "The Temple of Fire... My home! Hurry there, girls!"
             )
         )
     ),
@@ -264,25 +280,25 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Смотрите — лава обошла алтарь стороной, но авангард бездны занял внутренний двор! Отсюда всё и началось...",
-                textEn = "Look — the lava spared the altar, yet the abyssal vanguard seized the courtyard! This is where it all began..."
+                textRu = "Смотрите — лава обошла алтарь стороной, но храм полностью под контролем демонов!",
+                textEn = "Look — the lava spared the altar, yet the temple is completely overrun by demons!"
             ),
             StoryLine(
                 speakerId = "evanda",
                 speakerNameRu = "Эванда",
                 speakerNameEn = "Evanda",
                 side = SpeakerSide.RIGHT,
-                textRu = "Священный свет и пламя очистят эти ступени. Пробиваем последний заслон перед кратером Патрея!",
-                textEn = "Sacred light and flame shall cleanse these steps. Break through the final guard before Patreya's crater!"
+                textRu = "Священный свет и пламя очистят храм. Освободим же это место и двинемся к Патрею!",
+                textEn = "Sacred light and flame shall purify the temple. Let's free this sanctuary and march on Patreya!"
             ),
             StoryLine(
-                speakerId = "kadru",
-                speakerNameRu = "Кадру",
-                speakerNameEn = "Kadru",
+                speakerId = "vasilisa",
+                speakerNameRu = "Василиса",
+                speakerNameEn = "Vasilisa",
                 side = SpeakerSide.LEFT,
-                textRu = "Хех... Лилит внизу уже чувствует, как мы подбираемся к её трону.",
-                textEn = "Heh... Down below, Lilith can already feel us creeping toward her throne.",
-                conditionHeroIdInDeck = "kadru"
+                textRu = "Я снесу голову из винтовки тому или той, кто в ответе за это.",
+                textEn = "I'll blow the head right off whoever's responsible for this with my rifle.",
+                conditionHeroIdInDeck = "vasilisa"
             )
         )
     ),
@@ -301,16 +317,32 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Храм Огня освобождён! Вот и спуск к самому подножью Патрея — небо там багровое от пламени разлома.",
-                textEn = "The Temple of Fire is free! Ahead lies the descent to Patreya's foot — the sky burns crimson with riftfire."
+                textRu = "Храм Огня освобождён! Вот и спуск к самому подножью Патрея.",
+                textEn = "The Temple of Fire is liberated! Ahead lies the descent straight to the foot of Mount Patreya."
+            ),
+            StoryLine(
+                speakerId = "alisa",
+                speakerNameRu = "Алиса",
+                speakerNameEn = "Alice",
+                side = SpeakerSide.LEFT,
+                textRu = "Какое же здесь тяжёлое небо!",
+                textEn = "What an oppressive sky hangs over this place!"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.RIGHT,
-                textRu = "Четыре амулета готовы. Всё, через что мы прошли, вело к этому последнему бою. Вперёд, {player}!",
-                textEn = "All four amulets are ready. Everything we've endured led to this final battle. Forward, {player}!"
+                textRu = "Четыре амулета готовы. Чего же мы ждём?",
+                textEn = "All four amulets are ready. What are we waiting for?"
+            ),
+            StoryLine(
+                speakerId = "isolda",
+                speakerNameRu = "Изольда",
+                speakerNameEn = "Isolda",
+                side = SpeakerSide.RIGHT,
+                textRu = "Я вижу вдалеке демона, которая отличается от остальных. Неужели их предводительница?",
+                textEn = "I spot a demoness in the distance unlike all the rest. Could she be their leader?"
             )
         )
     ),
@@ -323,7 +355,7 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageNumber = 6,
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "4-6 У подножья Патрея — Повелительница Разлома",
-        titleEn = "4-6 Foot of Patreya — Mistress of the Rift",
+        titleEn = "4-6 Foot of Mount Patreya — Mistress of the Rift",
         backgroundRes = R.drawable.bg_lilith,
         lines = listOf(
             StoryLine(
@@ -332,16 +364,16 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Lilith",
                 side = SpeakerSide.RIGHT,
                 isBossSpeaker = true,
-                textRu = "Ах, вот и мои милые гостьи! Я-то думала, развлечение среди смертных окажется скучным, а вы собрали все четыре амулета?",
-                textEn = "Ah, look who finally arrived! I feared mortal entertainment would grow dull, yet you actually gathered all four amulets?"
+                textRu = "Ах, вот и мои милые гостьи! О, вы так радушно собрали все четыре амулета? Отдайте их мне!",
+                textEn = "Ah, here come my lovely guests! Oh, how thoughtful of you to gather all four amulets! Hand them over to me!"
             ),
             StoryLine(
                 speakerId = "witch",
                 speakerNameRu = "Моргана",
                 speakerNameEn = "Morgana",
                 side = SpeakerSide.LEFT,
-                textRu = "Твои игры с двойниками и ложью кончаются здесь, Лилит! Сейчас четыре печати закроют Адский Разлом навсегда!",
-                textEn = "Your games of doppelgangers and deceit end here, Lilith! Tonight, the four seals shut the Hellish Rift forever!"
+                textRu = "Твои игры с двойниками и ложью кончаются здесь, Лилит! Сейчас эти четыре печати закроют Адский Разлом навсегда!",
+                textEn = "Your games of doppelgangers and lies end right here, Lilith! Now these four seals shut the Hellish Rift forever!"
             ),
             StoryLine(
                 speakerId = "demoness",
@@ -349,8 +381,8 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Lilith",
                 side = SpeakerSide.RIGHT,
                 isBossSpeaker = true,
-                textRu = "Ха-ха! Попробуйте сначала устоять против жара самой бездны, {player}! Потанцуем у подножья Патрея!",
-                textEn = "Ha-ha! First see if you can survive the heat of the abyss itself, {player}! Let us dance at the foot of Patreya!"
+                textRu = "Ха-ха! Попробуйте сначала устоять против жара Преисподней!",
+                textEn = "Ha-ha! First try surviving the scorching heat of the Abyss itself!"
             )
         )
     ),
@@ -361,41 +393,40 @@ internal val chapter4StoryScenes: List<StoryScene> = listOf(
         stageNumber = 6,
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "4-6 У подножья Патрея — Покой Аврезии",
-        titleEn = "4-6 Foot of Patreya — Peace of Avresia",
+        titleEn = "4-6 Foot of Mount Patreya — Peace of Avresia",
         backgroundRes = R.drawable.bg_lilith,
         lines = listOf(
             StoryLine(
-                speakerId = "demoness",
-                speakerNameRu = "Лилит",
-                speakerNameEn = "Lilith",
-                side = SpeakerSide.RIGHT,
-                expressionLevel = 8,
-                textRu = "Ох... Какой ослепительный удар! Ладно-ладно, забирайте свою победу — но знайте, с такой компанией, {player}, я даже не прочь сражаться на вашей стороне!",
-                textEn = "Ooh... What a dazzling strike! Alright, alright, claim your victory — though with company like yours, {player}, I wouldn't mind fighting on your side!"
+                speakerId = "brunhilde",
+                speakerNameRu = "Брунгильда",
+                speakerNameEn = "Brunhilde",
+                side = SpeakerSide.LEFT,
+                textRu = "Смотрите, разлом затягивается!",
+                textEn = "Look — the rift is closing!"
             ),
             StoryLine(
                 speakerId = "evanda",
                 speakerNameRu = "Эванда",
                 speakerNameEn = "Evanda",
-                side = SpeakerSide.LEFT,
-                textRu = "Амулеты Юга, Востока, Севера и Запада вспыхнули разом — зловещий разлом сомкнулся, и дым над Патреем рассеивается!",
-                textEn = "The amulets of South, East, North, and West blazed as one — the sinister rift has sealed shut, and the smoke above Patreya is clearing!"
+                side = SpeakerSide.RIGHT,
+                textRu = "Вулкан затухает. Чудеса!",
+                textEn = "The volcano is quieting down. Truly miraculous!"
             ),
             StoryLine(
                 speakerId = "berta",
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Мы сделали это! От хижины Морганы до самого вулкана — и все вернулись целыми, да ещё и подружились по дороге!",
-                textEn = "We did it! From Morgana's cottage all the way to the volcano — everyone made it through and became allies along the way!"
+                textRu = "Мы сделали это! Спасибо вам!",
+                textEn = "We did it! Thank you all!"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Мир возвращается в королевства Аврезии, командир {player}. Спасибо, что вели наш отряд до самой победы!",
-                textEn = "Peace returns to the realms of Avresia, Commander {player}. Thank you for leading our squad all the way to victory!"
+                textRu = "Мир возвращается в королевства Аврезии. Спасибо вам, девочки!",
+                textEn = "Peace returns to the kingdoms of Avresia. Thank you, girls!"
             )
         )
     )

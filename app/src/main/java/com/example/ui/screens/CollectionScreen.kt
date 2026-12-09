@@ -63,6 +63,9 @@ fun CollectionScreen(
             getUnlockedHeroGalleryItems(hero.id, hero.level, hero.imageRes).map { it.first }
         }
     }
+    val isStage102Cleared = remember(allStages) {
+        allStages.any { it.id == 102 && it.stars > 0 }
+    }
     val finaleKeys = remember(isCampaign100Percent) {
         if (isCampaign100Percent) {
             listOf("bonus_final_1", "bonus_final_2", "bonus_final_3", "bonus_final_4", "bonus_final_6")
@@ -70,8 +73,10 @@ fun CollectionScreen(
             emptyList()
         }
     }
-    val allUnlockedGalleryKeys = remember(unlockedHeroGalleryKeys, finaleKeys) {
-        unlockedHeroGalleryKeys + finaleKeys
+    val allUnlockedGalleryKeys = remember(unlockedHeroGalleryKeys, isStage102Cleared, finaleKeys) {
+        unlockedHeroGalleryKeys +
+            (if (isStage102Cleared) listOf("bonus_world_map") else emptyList()) +
+            finaleKeys
     }
     val unseenGalleryCount = remember(allUnlockedGalleryKeys, profile.viewedGalleryImageKeys) {
         allUnlockedGalleryKeys.count { it !in profile.viewedGalleryImageKeys }

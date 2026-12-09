@@ -63,7 +63,8 @@ private val HERO_GALLERY_TIER_MIN_LEVELS = listOf(1, 3, 5, 8, 10, 12)
 fun buildBonusGallerySections(
     heroes: List<HeroCard>,
     isCampaign100Percent: Boolean,
-    isEnglish: Boolean = GameLocaleState.isEnglish
+    isEnglish: Boolean = GameLocaleState.isEnglish,
+    isStage102Cleared: Boolean = false
 ): List<BonusGallerySection> {
     val sections = mutableListOf<BonusGallerySection>()
 
@@ -107,6 +108,26 @@ fun buildBonusGallerySections(
         )
     }
 
+    if (isStage102Cleared) {
+        sections += BonusGallerySection(
+            id = "world_map",
+            titleRu = "🗺️ Карта мира",
+            titleEn = "🗺️ World Map",
+            subtitleRu = "Открыто после 1-2",
+            subtitleEn = "Unlocked after 1-2",
+            isFinale = false,
+            items = listOf(
+                BonusGalleryEntry(
+                    key = "bonus_world_map",
+                    imageRes = if (isEnglish) R.drawable.map_en else R.drawable.map,
+                    labelRu = "Карта Аврезии",
+                    labelEn = "Map of Avresia",
+                    isHeroPortrait = false
+                )
+            )
+        )
+    }
+
     if (isCampaign100Percent) {
         val finaleItems = listOf(
             BonusGalleryEntry("bonus_final_1", R.drawable.bonus_final_1, "Финал I", "Finale I", isHeroPortrait = false),
@@ -141,11 +162,17 @@ fun BonusGalleryDialog(
     isCampaign100Percent: Boolean,
     viewedImageKeys: Set<String>,
     onMarkImageViewed: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isStage102Cleared: Boolean = false
 ) {
     val isEnglish = GameLocaleState.isEnglish
-    val sections = remember(heroes, isCampaign100Percent, isEnglish) {
-        buildBonusGallerySections(heroes, isCampaign100Percent, isEnglish)
+    val sections = remember(heroes, isCampaign100Percent, isEnglish, isStage102Cleared) {
+        buildBonusGallerySections(
+            heroes = heroes,
+            isCampaign100Percent = isCampaign100Percent,
+            isEnglish = isEnglish,
+            isStage102Cleared = isStage102Cleared
+        )
     }
     val flattenedItems = remember(sections) {
         sections.flatMap { it.items }

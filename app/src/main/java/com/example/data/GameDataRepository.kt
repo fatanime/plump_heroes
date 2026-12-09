@@ -614,7 +614,7 @@ class GameDataRepository(context: Context) {
         val rawChapters = listOf(
             CampaignChapter(
                 id = 1,
-                name = "Глава 1. Амулет Юга",
+                name = "Глава 1. Поход на Юг",
                 subtitle = "Южные земли и тайны короля Людвига",
                 stages = listOf(
                     CampaignStage(
@@ -694,7 +694,7 @@ class GameDataRepository(context: Context) {
             ),
             CampaignChapter(
                 id = 2,
-                name = "Глава 2. Амулет Востока",
+                name = "Глава 2. Восход Востока",
                 subtitle = "Восточное королевство и королева Власта",
                 stages = listOf(
                     CampaignStage(

@@ -1514,14 +1514,16 @@ fun MainScreen(viewModel: GameViewModel) {
                 )
             }
 
-            // 2-Column Bonus Gallery (heroine portraits by level + Career finale after 100%)
+            // 2-Column Bonus Gallery (heroine portraits by level + World Map after 1-2 + Career finale after 100%)
             if (showBonusStageImage) {
+                val isStage102Cleared = campaignChapters.flatMap { it.stages }.any { it.id == 102 && it.stars > 0 }
                 BonusGalleryDialog(
                     heroes = allHeroes,
                     isCampaign100Percent = isCampaign100Percent,
                     viewedImageKeys = playerProfile.viewedGalleryImageKeys,
                     onMarkImageViewed = { key -> viewModel.markBonusGalleryImageViewed(key) },
-                    onDismiss = { showBonusStageImage = false }
+                    onDismiss = { showBonusStageImage = false },
+                    isStage102Cleared = isStage102Cleared
                 )
             }
 

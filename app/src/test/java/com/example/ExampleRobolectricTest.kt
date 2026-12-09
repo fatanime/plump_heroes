@@ -4356,6 +4356,28 @@ class ExampleRobolectricTest {
             )
             assertEquals(R.drawable.final_6, fullSections.last().items.last().imageRes)
 
+            // 3b. World map section is hidden before stage 1-2, shown in RU & EN once stage 1-2 is cleared
+            assertFalse(fullSections.any { it.id == "world_map" })
+            val mapRuSections = com.example.ui.screens.buildBonusGallerySections(
+                heroes = leveledHeroes,
+                isCampaign100Percent = true,
+                isEnglish = false,
+                isStage102Cleared = true
+            )
+            val mapSectionRu = mapRuSections.first { it.id == "world_map" }
+            assertEquals("bonus_world_map", mapSectionRu.items.single().key)
+            assertEquals(R.drawable.map, mapSectionRu.items.single().imageRes)
+            assertTrue(mapRuSections.last().isFinale)
+
+            val mapEnSections = com.example.ui.screens.buildBonusGallerySections(
+                heroes = leveledHeroes,
+                isCampaign100Percent = false,
+                isEnglish = true,
+                isStage102Cleared = true
+            )
+            val mapSectionEn = mapEnSections.first { it.id == "world_map" }
+            assertEquals(R.drawable.map_en, mapSectionEn.items.single().imageRes)
+
             // 4. Unseen tracking (`viewedGalleryImageKeys`) toggles gold border state & persists across save/JSON
             repo.savePlayerProfile(PlayerProfile(name = "Галерея", level = 5, isTutorialCompleted = true, isStoryRead = true))
             val vm = GameViewModel(app)
@@ -5372,11 +5394,11 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.6.1", raw.contains("\"versionName\": \"1.6.1\""))
-                assertTrue("version.json must target plump_heroes_1_6_1.apk", raw.contains("plump_heroes_1_6_1.apk"))
+                assertTrue("version.json must target 1.7", raw.contains("\"versionName\": \"1.7\""))
+                assertTrue("version.json must target plump_heroes_1_7.apk", raw.contains("plump_heroes_1_7.apk"))
                 assertTrue(
-                    "version.json must include exact v1.6.1 changelog",
-                    raw.contains("Обновлены изображения героинь и добавлены новые фоны уровней.")
+                    "version.json must include exact v1.7 changelog",
+                    raw.contains("Обновлены сюжетные диалоги глав 1–4, добавлена карта мира в бонусную галерею после 1-2 и уточнено получение четвёртого амулета на 4-4.")
                 )
                 secretNames.forEach { secret ->
                     assertFalse("version.json must not mention $secret", raw.contains(secret, ignoreCase = true))
@@ -6146,11 +6168,49 @@ class ExampleRobolectricTest {
             assertEquals("stage_201_pre", prePresentation?.scene?.id)
             assertNull(vm.battleState.value)
 
-            // Filtered lines substitute {player} name and hide locked secret hero lines
-            val stage101Pre = StoryRepository.getSceneForStage(101, StoryTrigger.BEFORE_BATTLE)!!
-            val filteredPreLines = vm.getFilteredLinesForStory(stage101Pre)
-            assertTrue(filteredPreLines.any { it.textRu.contains("Ария") })
-            assertFalse(filteredPreLines.any { it.speakerId == "elios" })
+            // Conditional Vasilisa lines show ONLY when Vasilisa is BOTH unlocked AND in active deck
+            val stage205Post = StoryRepository.getSceneForStage(205, StoryTrigger.AFTER_VICTORY)!!
+            val filteredWithoutVasilisa = vm.getFilteredLinesForStory(stage205Post)
+            assertFalse(filteredWithoutVasilisa.any { it.speakerId == "vasilisa" || it.speakerId == "griselda" })
+
+            // Unlocked Vasilisa NOT in active deck -> still hidden
+            val unlockedVasilisaNotInDeck = strongHeroes.map {
+                if (it.id == "vasilisa") it.copy(isUnlocked = true) else it
+            }
+            val linesUnlockedNotInDeck = StoryRepository.filterLinesForSquad(
+                lines = stage205Post.lines,
+                activeDeckHeroIds = deckIds,
+                allHeroes = unlockedVasilisaNotInDeck,
+                playerName = "Ария"
+            )
+            assertFalse(linesUnlockedNotInDeck.any { it.speakerId == "vasilisa" })
+
+            // Unlocked Vasilisa IN active deck -> shown!
+            val linesUnlockedInDeck = StoryRepository.filterLinesForSquad(
+                lines = stage205Post.lines,
+                activeDeckHeroIds = listOf("vasilisa", "olga", "berta", "witch"),
+                allHeroes = unlockedVasilisaNotInDeck,
+                playerName = "Ария"
+            )
+            assertTrue(linesUnlockedInDeck.any { it.speakerId == "vasilisa" })
+
+            // {player} placeholder substitution still works cleanly in filterLinesForSquad
+            val placeholderSubstituted = StoryRepository.filterLinesForSquad(
+                lines = listOf(
+                    com.example.model.StoryLine(
+                        speakerId = "olga",
+                        speakerNameRu = "Ольга",
+                        speakerNameEn = "Olga",
+                        side = com.example.model.SpeakerSide.LEFT,
+                        textRu = "Вперёд, {player}!",
+                        textEn = "Forward, {player}!"
+                    )
+                ),
+                activeDeckHeroIds = deckIds,
+                allHeroes = strongHeroes,
+                playerName = "Ария"
+            )
+            assertEquals("Вперёд, Ария!", placeholderSubstituted.single().textRu)
 
             // Completing pre-battle scene marks it viewed and immediately launches the battle
             vm.completeActiveStoryScene()
@@ -6251,6 +6311,9 @@ class ExampleRobolectricTest {
             assertTrue(stateAfter.hasTriggeredBossMidQuote)
             assertNotNull("Boss mid-battle quote must trigger at <= 50% HP", stateAfter.bossMidBattleQuote)
             assertEquals("alisa", stateAfter.bossMidBattleQuote?.heroId)
+            assertEquals(3, stateAfter.bossMidBattleQuotes.size)
+            assertEquals(listOf("alisa", "witch", "alisa"), stateAfter.bossMidBattleQuotes.map { it.heroId })
+            assertEquals(listOf(true, false, true), stateAfter.bossMidBattleQuotes.map { it.isBossLine })
             assertTrue(stateAfter.actionLogs.any { it.text.startsWith("👑 ") })
 
             // Subsequent hit must NOT re-trigger boss quote
@@ -6258,6 +6321,50 @@ class ExampleRobolectricTest {
             vm.selectPlayerSlot(1)
             vm.executePlayerAttack(0)
             assertEquals(firstQuoteRef, vm.battleState.value?.bossMidBattleQuote)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun `stage 4-4 awards fourth amulet on repeat non-raid clear and syncs veteran cleared saves`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = GameDataRepository(app)
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        try {
+            // Veteran save has stage 404 cleared (stars=2) without amulet_west in foundAmulets
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "VeteranWest",
+                    level = 25,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    foundAmulets = listOf("amulet_south", "amulet_east", "amulet_north")
+                )
+            )
+            repo.saveCampaignStars(mapOf(404 to 2))
+
+            val vm = GameViewModel(app)
+            assertTrue("Veteran clear of 4-4 must auto-sync amulet_west", "amulet_west" in vm.playerProfile.value.foundAmulets)
+
+            // Also verify direct 404 clear awards amulet_west if not yet in foundAmulets
+            prefs.edit().clear().commit()
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "FreshWest",
+                    level = 25,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    foundAmulets = listOf("amulet_south", "amulet_east", "amulet_north")
+                )
+            )
+            repo.saveCampaignStars(mapOf(403 to 3))
+            val vm2 = GameViewModel(app)
+            val stage404 = vm2.campaignChapters.value.first { it.id == 4 }.stages.first { it.id == 404 }
+            vm2.startCampaignBattle(stage404)
+            assertEquals("amulet_west", vm2.battleState.value?.foundAmulet?.id)
         } finally {
             prefs.edit().clear().commit()
         }

@@ -3,8 +3,8 @@ package com.example.i18n
 import com.example.model.*
 
 private val CHAPTER_TEXTS_EN = mapOf(
-    1 to ("Chapter 1. Amulet of the South" to "Southern lands and secrets of King Ludwig"),
-    2 to ("Chapter 2. Amulet of the East" to "Eastern Kingdom and Queen Vlasta"),
+    1 to ("Chapter 1. March to the South" to "Southern lands and secrets of King Ludwig"),
+    2 to ("Chapter 2. Dawn of the East" to "Eastern Kingdom and Queen Vlasta"),
     3 to ("Chapter 3. Amulet of the North" to "Northern Realm and Isolda's frozen throne"),
     4 to ("Chapter 4. The Hellish Rift" to "Temples of the gods and the lair of the dark mistress")
 )

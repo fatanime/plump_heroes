@@ -146,6 +146,7 @@ data class BattleState(
     val coliseumReserveCount: Int = 0,
     val coliseumUsedHeroIds: Set<String> = emptySet(),
     val bossMidBattleQuote: HeroBattleQuote? = null,
+    val bossMidBattleQuotes: List<HeroBattleQuote> = emptyList(),
     val hasTriggeredBossMidQuote: Boolean = false
 ) {
     fun isBattleOver(): Boolean {

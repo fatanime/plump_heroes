@@ -23,16 +23,24 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Ох, даже для меня здесь жарковато! И почему посреди барханов на нас опять выходят вооружённые патрули?",
-                textEn = "Phew, even I think it's blazing hot out here! And why are armed patrols ambushing us in the middle of the dunes?!"
+                textRu = "Ох, в полдень даже для меня тут жарко! Надеюсь, мы никого не встретим.",
+                textEn = "Whew, at noon it's even hot for me out here! Let's hope we don't run into anyone."
             ),
             StoryLine(
                 speakerId = "vlasta",
                 speakerNameRu = "Власта",
                 speakerNameEn = "Vlasta",
                 side = SpeakerSide.RIGHT,
-                textRu = "Мои прежние приказы о перехвате ещё не дошли до дальних постов. Разгоним этот заслон и пойдём к северной границе!",
-                textEn = "My counter-orders haven't reached the outer desert posts yet. Scatter this patrol and push on toward the northern border!"
+                textRu = "Я вижу на горизонте людей, похожих на нас.",
+                textEn = "I spot figures on the horizon who look just like us."
+            ),
+            StoryLine(
+                speakerId = "brunhilde",
+                speakerNameRu = "Брунгильда",
+                speakerNameEn = "Brunhilde",
+                side = SpeakerSide.LEFT,
+                textRu = "Это и есть демоны. Приготовьтесь!",
+                textEn = "Those are the demons. Ready yourselves!"
             )
         )
     ),
@@ -51,8 +59,8 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Пески сменяются хвойным редколесьем. Чувствуете прохладу? Мы почти у рубежей Северного царства.",
-                textEn = "The sands are giving way to pine woods. Feel that cool breeze? We've nearly reached the borders of the Northern Kingdom."
+                textRu = "Чувствуете прохладу? Мы почти у рубежей Северного царства.",
+                textEn = "Feel that cool breeze? We've nearly reached the borders of the Northern Realm."
             ),
             StoryLine(
                 speakerId = "brunhilde",
@@ -60,7 +68,15 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Brunhilde",
                 side = SpeakerSide.RIGHT,
                 textRu = "Только в этих лесах живёт дикарка Лея — говорят, она слышит каждое дерево и не любит незваных гостей.",
-                textEn = "Just keep in mind Leya, the wild forest guardian, roams these woods — they say she hears every tree and dislikes uninvited guests."
+                textEn = "Just beware — the wildling Leya lives in these woods. They say she hears every tree and dislikes uninvited guests."
+            ),
+            StoryLine(
+                speakerId = "berta",
+                speakerNameRu = "Берта",
+                speakerNameEn = "Berta",
+                side = SpeakerSide.LEFT,
+                textRu = "Дикарка? Давайте с ней познакомимся!",
+                textEn = "A wildling? Let's go meet her!"
             )
         )
     ),
@@ -73,7 +89,7 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageNumber = 2,
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "3-2 На границе Северного царства — Живые корни",
-        titleEn = "3-2 Northern Kingdom Border — Living Roots",
+        titleEn = "3-2 Northern Realm Border — Living Roots",
         backgroundRes = R.drawable.bg_leya,
         lines = listOf(
             StoryLine(
@@ -81,16 +97,24 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ива",
                 speakerNameEn = "Iva",
                 side = SpeakerSide.LEFT,
-                textRu = "Осторожно под ноги! Корни деревьев сплелись в живую стену — кто-то намеренно перекрывает тропу.",
-                textEn = "Watch your step! The tree roots are braiding into a living barrier — someone is deliberately sealing this trail."
+                textRu = "Ой! Корни здесь словно живые. Вы не замечаете?",
+                textEn = "Oh! The roots here move like they're alive. Don't you notice?"
             ),
             StoryLine(
                 speakerId = "witch",
                 speakerNameRu = "Моргана",
                 speakerNameEn = "Morgana",
                 side = SpeakerSide.RIGHT,
-                textRu = "Северный лес встревожен, как и Безымянный перед ним. Пробьёмся через кордон стражи!",
-                textEn = "The northern woods are spooked just like the Nameless Forest was. Break through the border guard!"
+                textRu = "А я думала, мне одной показалось.",
+                textEn = "And here I thought I was the only one seeing things."
+            ),
+            StoryLine(
+                speakerId = "alisa",
+                speakerNameRu = "Алиса",
+                speakerNameEn = "Alice",
+                side = SpeakerSide.RIGHT,
+                textRu = "Демоны в нашем обличье у нас за спиной. Засада!",
+                textEn = "Demons wearing our faces right behind us. Ambush!"
             )
         )
     ),
@@ -101,7 +125,7 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageNumber = 2,
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "3-2 На границе Северного царства — Путь на Туверск",
-        titleEn = "3-2 Northern Kingdom Border — Road to Tuversk",
+        titleEn = "3-2 Northern Realm Border — Road to Tuversk",
         backgroundRes = R.drawable.bg_leya,
         lines = listOf(
             StoryLine(
@@ -109,16 +133,16 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Заслон снят. Впереди Туверск — город, где царь Владимир II отказался слушать наши предупреждения.",
-                textEn = "The barrier is cleared. Ahead lies Tuversk — the city where Tsar Vladimir II refused to heed our warnings."
+                textRu = "Как же хорошо вернуться в родной край. Правда, царь Владимир точно не будет рад увидеть меня.",
+                textEn = "How good it feels to be back in my homeland. Though Tsar Vladimir certainly won't be glad to see me."
             ),
             StoryLine(
                 speakerId = "alisa",
                 speakerNameRu = "Алиса",
                 speakerNameEn = "Alice",
                 side = SpeakerSide.RIGHT,
-                textRu = "Приготовьтесь, Ольга: земляки могут встретить нас как мятежниц, раз мы ушли без приказа.",
-                textEn = "Prepare yourself, Olga: your countrymen may greet us as mutineers since we marched out without royal decree."
+                textRu = "Понимаю, подруга. Но мы постараемся не попадаться ему на глаза.",
+                textEn = "I understand, friend. We'll do our best to stay out of his sight."
             )
         )
     ),
@@ -131,7 +155,7 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageNumber = 3,
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "3-3 У стен Туверска — Холодный приём",
-        titleEn = "3-3 Walls of Tuversk — Cold Reception",
+        titleEn = "3-3 At Tuversk's Walls — Cold Reception",
         backgroundRes = R.drawable.bg_olga,
         lines = listOf(
             StoryLine(
@@ -139,16 +163,32 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Гарнизон Туверска перекрыл ворота! Значит, слухи и сюда добрались раньше нас. Отряд {player}, держим щиты!",
-                textEn = "Tuversk's garrison has barred the gates! Rumors reached here before us after all. Squad {player}, raise shields!"
+                textRu = "Гарнизон Туверска поднял ворота!",
+                textEn = "Tuversk's garrison raised the gates!"
+            ),
+            StoryLine(
+                speakerId = "berta",
+                speakerNameRu = "Берта",
+                speakerNameEn = "Berta",
+                side = SpeakerSide.LEFT,
+                textRu = "И почему так стало холодно?",
+                textEn = "And why did it suddenly get so freezing cold?"
             ),
             StoryLine(
                 speakerId = "brunhilde",
                 speakerNameRu = "Брунгильда",
                 speakerNameEn = "Brunhilde",
                 side = SpeakerSide.RIGHT,
-                textRu = "Неудивительно — на стенах иней среди лета! Изольда явно подгоняет северную зиму прямо к столице.",
-                textEn = "No wonder — frost clings to the battlements in the middle of summer! Isolda is clearly pushing northern winter straight toward the capital."
+                textRu = "Неудивительно. Я вижу наледь на стенах башен. Откуда здесь лёд посреди лета?",
+                textEn = "No wonder — I see rime ice coating the tower walls. Where did ice come from in the middle of summer?"
+            ),
+            StoryLine(
+                speakerId = "olga",
+                speakerNameRu = "Ольга",
+                speakerNameEn = "Olga",
+                side = SpeakerSide.LEFT,
+                textRu = "Ветра дуют с севера. Туда нам и нужно.",
+                textEn = "The winds blow from the north. And that's right where we need to go."
             )
         )
     ),
@@ -158,8 +198,8 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageId = 303,
         stageNumber = 3,
         trigger = StoryTrigger.AFTER_VICTORY,
-        titleRu = "3-3 У стен Туверска — В глубь столицы",
-        titleEn = "3-3 Walls of Tuversk — Into the Capital",
+        titleRu = "3-3 У стен Туверска — В столице царства",
+        titleEn = "3-3 At Tuversk's Walls — In the Royal Capital",
         backgroundRes = R.drawable.bg_olga,
         lines = listOf(
             StoryLine(
@@ -167,16 +207,40 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Стены пройдены. Но в самой столице бушует переполох — с ярмарочной площади уже доносится звон колокольчиков и взрывы.",
-                textEn = "We're past the outer walls. Yet chaos reigns inside the capital — bells and powder blasts are ringing from the market square."
+                textRu = "Ах! Дом родной! Демоны сюда, надеюсь, не добрались.",
+                textEn = "Ah! Home sweet home! Let's hope the demons haven't reached here."
+            ),
+            StoryLine(
+                speakerId = "vlasta",
+                speakerNameRu = "Власта",
+                speakerNameEn = "Vlasta",
+                side = SpeakerSide.RIGHT,
+                textRu = "Я слышала взрывы во дворце.",
+                textEn = "I heard explosions coming from the palace."
             ),
             StoryLine(
                 speakerId = "berta",
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
+                side = SpeakerSide.LEFT,
+                textRu = "Взрывы?!",
+                textEn = "Explosions?!"
+            ),
+            StoryLine(
+                speakerId = "olga",
+                speakerNameRu = "Ольга",
+                speakerNameEn = "Olga",
+                side = SpeakerSide.LEFT,
+                textRu = "Это же наверняка проделки сестёр-шутих Ми и На! Из-за их длинных языков царь мне и не поверил.",
+                textEn = "That must be those jester sisters Mi and Na! It's because of their loose tongues the tsar refused to believe me."
+            ),
+            StoryLine(
+                speakerId = "witch",
+                speakerNameRu = "Моргана",
+                speakerNameEn = "Morgana",
                 side = SpeakerSide.RIGHT,
-                textRu = "Взрывы?! Это же наверняка проделки тех самых сестёр-шутих Ми и На! Догоним и поглядим!",
-                textEn = "Explosions?! That has to be those jester sisters Mi and Na! Let's hurry up and see!"
+                textRu = "Пора им устроить весёлый приём!",
+                textEn = "Time we gave them a lively welcome of our own!"
             )
         )
     ),
@@ -188,8 +252,8 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageId = 304,
         stageNumber = 4,
         trigger = StoryTrigger.BEFORE_BATTLE,
-        titleRu = "3-4 В Столице царства — Засада шутих",
-        titleEn = "3-4 Kingdom Capital — Jesters' Ambush",
+        titleRu = "3-4 В Столице царства — Шутовское сражение",
+        titleEn = "3-4 In the Royal Capital — Jesters' Skirmish",
         backgroundRes = R.drawable.bg_mi_and_na,
         lines = listOf(
             StoryLine(
@@ -197,16 +261,16 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ми и На",
                 speakerNameEn = "Mi & Na",
                 side = SpeakerSide.RIGHT,
-                textRu = "Тра-та-та! Добро пожаловать в столицу, гости дорогие! С вас золотишко за проход — или пара пороховых сюрпризов в подарок!",
-                textEn = "Ta-da! Welcome to the capital, dear travelers! Pay the toll in gold — or accept a pair of gunpowder surprises on the house!"
+                textRu = "Ми, смотри, вернулась блудная подруга. Видимо, за родными стенами всё совсем грустно!",
+                textEn = "Mi, look — our prodigal friend came back! Guess things outside the homeland went poorly!"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Вот уж кого не хватало посреди зимы! Утихомирим этих проказниц и пробьёмся к выходу на Гледен!",
-                textEn = "Just what we needed in this sudden frost! Let's subdue these troublemakers and clear the road to Gleden!"
+                textRu = "Я пришла разобраться с вами, проказницы. Научим болтушек уму-разуму!",
+                textEn = "I came to settle scores with you troublemakers. Let's teach these chatterboxes some sense!"
             )
         )
     ),
@@ -216,8 +280,8 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         stageId = 304,
         stageNumber = 4,
         trigger = StoryTrigger.AFTER_VICTORY,
-        titleRu = "3-4 В Столице царства — Дорога к ледникам",
-        titleEn = "3-4 Kingdom Capital — Road to the Glaciers",
+        titleRu = "3-4 В Столице царства — Дорога на Север",
+        titleEn = "3-4 In the Royal Capital — Road North",
         backgroundRes = R.drawable.bg_mi_and_na,
         lines = listOf(
             StoryLine(
@@ -225,16 +289,40 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Ми и На",
                 speakerNameEn = "Mi & Na",
                 side = SpeakerSide.RIGHT,
-                textRu = "Ой-ой, какие вы серьёзные! Ладно, мы уходим — а впереди уже владения Изольды. Удачи не замёрзнуть в сосульку!",
-                textEn = "Whoa, you lot don't mess around! Fine, we're outta here — Isolda's domain lies straight ahead. Try not to freeze into icicles!"
+                textRu = "Прости нас, Ольга, чем можем вам помочь?",
+                textEn = "Forgive us, Olga — how can we help you?"
             ),
             StoryLine(
-                speakerId = "witch",
-                speakerNameRu = "Моргана",
-                speakerNameEn = "Morgana",
+                speakerId = "olga",
+                speakerNameRu = "Ольга",
+                speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Снега всё глубже. Готовьте пламя, Берта — впереди Гледен.",
-                textEn = "The snow is getting deeper. Keep your flames ready, Berta — Gleden awaits ahead."
+                textRu = "Скажите, у кого Амулет Севера?",
+                textEn = "Tell us, who holds the Amulet of the North?"
+            ),
+            StoryLine(
+                speakerId = "mi_and_na",
+                speakerNameRu = "Ми и На",
+                speakerNameEn = "Mi & Na",
+                side = SpeakerSide.RIGHT,
+                textRu = "Он у Изольды, ищите её в Гледене.",
+                textEn = "Isolda has it — look for her in Gleden."
+            ),
+            StoryLine(
+                speakerId = "alisa",
+                speakerNameRu = "Алиса",
+                speakerNameEn = "Alice",
+                side = SpeakerSide.LEFT,
+                textRu = "Изольда?",
+                textEn = "Isolda?"
+            ),
+            StoryLine(
+                speakerId = "vlasta",
+                speakerNameRu = "Власта",
+                speakerNameEn = "Vlasta",
+                side = SpeakerSide.RIGHT,
+                textRu = "Узурпаторша Севера! Давно я хотела с ней встретиться.",
+                textEn = "The usurper of the North! I've long wanted to meet her."
             )
         )
     ),
@@ -255,25 +343,16 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameRu = "Брунгильда",
                 speakerNameEn = "Brunhilde",
                 side = SpeakerSide.LEFT,
-                textRu = "Метель бьёт прямо в лицо! Ледяные вихри не дают разглядеть даже соседнюю шеренгу.",
-                textEn = "The blizzard whips straight into our faces! Swirling frost makes it hard to spot even the next rank."
+                textRu = "Метель бьёт прямо в лицо! Ледяные вихри не дают разглядеть даже собственный нос!",
+                textEn = "The blizzard whips straight into our faces! Icy gales won't even let us see our own noses!"
             ),
             StoryLine(
                 speakerId = "berta",
                 speakerNameRu = "Берта",
                 speakerNameEn = "Berta",
                 side = SpeakerSide.RIGHT,
-                textRu = "Держитесь ближе к моему огоньку! Прорвём внешний заслон Изольды и дойдём до её дворца!",
-                textEn = "Stay close to my flames! Let's smash Isolda's outer guard and reach her palace!"
-            ),
-            StoryLine(
-                speakerId = "elios",
-                speakerNameRu = "Эллиос",
-                speakerNameEn = "Elios",
-                side = SpeakerSide.LEFT,
-                textRu = "Эта стужа мне знакома с детства... Моя мать Изольда никогда не отступает первой.",
-                textEn = "I've known this frost since childhood... My mother Isolda never yields the first blow.",
-                conditionHeroIdInDeck = "elios"
+                textRu = "Держитесь ближе к моему огню! Нам нужно скорее добраться до неё!",
+                textEn = "Stay close to my flames! We need to reach her fast!"
             )
         )
     ),
@@ -288,20 +367,20 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         backgroundRes = R.drawable.bg_isolda,
         lines = listOf(
             StoryLine(
-                speakerId = "iva",
-                speakerNameRu = "Ива",
-                speakerNameEn = "Iva",
+                speakerId = "witch",
+                speakerNameRu = "Моргана",
+                speakerNameEn = "Morgana",
                 side = SpeakerSide.LEFT,
                 textRu = "За перевалом уже сверкают ледяные башни Гледена. Воздух звенит от магии холода.",
-                textEn = "Beyond the pass, the glacial spires of Gleden gleam in the dusk. The air hums with frost magic."
+                textEn = "Beyond the pass, the icy towers of Gleden already gleam. The air chimes with frost magic."
             ),
             StoryLine(
-                speakerId = "olga",
-                speakerNameRu = "Ольга",
-                speakerNameEn = "Olga",
+                speakerId = "alisa",
+                speakerNameRu = "Алиса",
+                speakerNameEn = "Alice",
                 side = SpeakerSide.RIGHT,
-                textRu = "Амулет Севера в руках Изольды. Собираемся с силами — финальная схватка главы близко, {player}.",
-                textEn = "The Amulet of the North rests in Isolda's hands. Gather your strength — this chapter's decisive duel is near, {player}."
+                textRu = "Тогда вперёд!",
+                textEn = "Then forward!"
             )
         )
     ),
@@ -323,16 +402,16 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Isolda",
                 side = SpeakerSide.RIGHT,
                 isBossSpeaker = true,
-                textRu = "Смелые путницы... Пройти сквозь мои метели ради сказок о Патрее? Амулет Севера хранит вечный покой моих земель.",
-                textEn = "Bold travelers... Marching through my blizzards over tales of Mount Patreya? The Amulet of the North preserves my realm's eternal stillness."
+                textRu = "Смелые путницы... Пройти сквозь мои метели ради амулета? Кто вам сказал, что я отдам его просто так?",
+                textEn = "Bold travelers... Braving my blizzards for an amulet? Who told you I would hand it over so easily?"
             ),
             StoryLine(
                 speakerId = "olga",
                 speakerNameRu = "Ольга",
                 speakerNameEn = "Olga",
                 side = SpeakerSide.LEFT,
-                textRu = "Если разлом прорвётся, лёд не спасёт ни Гледен, ни Туверск! Отдай Амулет Севера, Изольда — мы уже собрали два других.",
-                textEn = "If the rift breaks loose, ice won't save Gleden or Tuversk! Yield the Amulet of the North, Isolda — we already hold the first two."
+                textRu = "Если разлом увеличится, то твой край растает от жара из Преисподней. Отдай Амулет Севера, Изольда, и мы уйдём с миром!",
+                textEn = "If the rift widens, your frozen land will melt in hellfire from below. Yield the Amulet of the North, Isolda, and we'll depart in peace!"
             ),
             StoryLine(
                 speakerId = "isolda",
@@ -340,8 +419,8 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Isolda",
                 side = SpeakerSide.RIGHT,
                 isBossSpeaker = true,
-                textRu = "Сила доказывается не речами. Выдержите дыхание вечной зимы — и я сама решу, достойны ли вы третьего амулета!",
-                textEn = "Strength is proven by steel and will, not speeches. Endure the breath of eternal winter — and I shall judge if you're worthy!"
+                textRu = "Сила доказывается не речами. Попробуйте отобрать его у меня силой!",
+                textEn = "Strength is proven by might, not speeches. Try taking it from me by force!"
             )
         )
     ),
@@ -361,25 +440,25 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
                 speakerNameEn = "Isolda",
                 side = SpeakerSide.RIGHT,
                 expressionLevel = 8,
-                textRu = "Признаю... даже мой вечный лёд дрогнул перед вашим единством. Берите Амулет Севера, {player}.",
-                textEn = "I concede... even my eternal ice cracked before your unity. Take the Amulet of the North, {player}."
+                textRu = "Вы победили... Амулет ваш...",
+                textEn = "You prevailed... The amulet is yours..."
             ),
             StoryLine(
-                speakerId = "isolda",
-                speakerNameRu = "Изольда",
-                speakerNameEn = "Isolda",
-                side = SpeakerSide.RIGHT,
-                expressionLevel = 8,
-                textRu = "Остался последний — Амулет Запада. И поторопитесь: дрожь от Патрея слышна даже сквозь наши ледники.",
-                textEn = "Only one remains — the Amulet of the West. Make haste: tremors from Mount Patreya echo even beneath my glaciers."
-            ),
-            StoryLine(
-                speakerId = "witch",
-                speakerNameRu = "Моргана",
-                speakerNameEn = "Morgana",
+                speakerId = "berta",
+                speakerNameRu = "Берта",
+                speakerNameEn = "Berta",
                 side = SpeakerSide.LEFT,
-                textRu = "Обратный путь лежит мимо лесов к Западным чертогам, к Храмам Света и Огня... и к самому Адскому Разлому!",
-                textEn = "Our road winds back past the woods toward the Western Halls, the Temples of Light and Fire... and the Hellish Rift itself!"
+                textRu = "Остался последний — Амулет Запада. Я знаю, где он хранится! Нам нужно скорее отправляться в путь!",
+                textEn = "Only one remains — the Amulet of the West. I know where it's kept! We must set out right away!"
+            ),
+            StoryLine(
+                speakerId = "vasilisa",
+                speakerNameRu = "Василиса",
+                speakerNameEn = "Vasilisa",
+                side = SpeakerSide.LEFT,
+                textRu = "Загоним демонов обратно в Ад!",
+                textEn = "Let's drive those demons straight back to Hell!",
+                conditionHeroIdInDeck = "vasilisa"
             )
         )
     )

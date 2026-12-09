@@ -135,7 +135,7 @@ class BattleViewModel : ViewModel() {
         return cards.count { it.hasActedThisRound } >= 3
     }
 
-    private fun tryBuildBossMidBattleQuote(state: BattleState): Pair<HeroBattleQuote, BattleActionLog>? {
+    private fun tryBuildBossMidBattleQuote(state: BattleState): Pair<List<HeroBattleQuote>, List<BattleActionLog>>? {
         if (!state.isBoss || state.hasTriggeredBossMidQuote || state.isCareerRaid) return null
         val bossCard = if (state.campaignStageId == 406) {
             state.enemyCards.firstOrNull { it.portraitHeroId == "demoness" || it.slotIndex == 3 }
@@ -147,21 +147,18 @@ class BattleViewModel : ViewModel() {
         if (!bossCard.isAlive || bossCard.currentHp <= 0) return null
         if (bossCard.currentHp * 2 > bossCard.maxHp) return null
 
-        val line = StoryRepository.getBossMidBattleLine(state.campaignStageId, bossCard)
-        val quote = HeroBattleQuote(
-            heroId = bossCard.portraitHeroId,
-            heroName = bossCard.localizedName(),
-            heroLevel = bossCard.level,
-            imageRes = resolveHeroFaceDrawableRes(bossCard.portraitHeroId, bossCard.imageRes, bossCard.level),
-            text = line,
-            context = QuoteContext.BATTLE_START
-        )
-        val log = BattleActionLog(
-            id = System.nanoTime() + 999,
-            text = "👑 ${bossCard.localizedName()}: «$line»",
-            isPlayerAction = false
-        )
-        return quote to log
+        val quotes = StoryRepository.getBossMidBattleExchange(state.campaignStageId, bossCard)
+        if (quotes.isEmpty()) return null
+        val baseTime = System.nanoTime() + 999
+        val logs = quotes.mapIndexed { idx, q ->
+            val icon = if (q.isBossLine) "👑 " else ""
+            BattleActionLog(
+                id = baseTime + idx,
+                text = "$icon${q.heroName}: «${q.text}»",
+                isPlayerAction = !q.isBossLine
+            )
+        }
+        return quotes to logs
     }
 
     fun applyColiseumReserveDeployment(slotIndex: Int, newCard: BattleCard): Boolean {
@@ -798,7 +795,8 @@ class BattleViewModel : ViewModel() {
                 pendingSkillSlot = null,
                 playerTeamMana = newPlayerMana,
                 enemyTeamMana = newEnemyMana,
-                bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
+                bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
                 hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
             )
         }
@@ -1454,7 +1452,8 @@ class BattleViewModel : ViewModel() {
                 playerTeamMana = newPlayerMana,
                 enemyTeamMana = newEnemyMana,
                 playerSkillsUsedCount = updatedSkillsUsed,
-                bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
+                bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
                 hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
             )
         }
@@ -1580,8 +1579,9 @@ class BattleViewModel : ViewModel() {
                     it?.copy(
                         combatTexts = enemyDotResult.texts,
                         dotHitTargets = enemyDotResult.hitTargets,
-                        actionLogs = it.actionLogs + enemyDotResult.logs + listOfNotNull(bossQuotePair?.second),
-                        bossMidBattleQuote = bossQuotePair?.first ?: it.bossMidBattleQuote,
+                        actionLogs = it.actionLogs + enemyDotResult.logs + (bossQuotePair?.second ?: emptyList()),
+                        bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
+                        bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
                         hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
                     )
                 }
