@@ -1153,13 +1153,16 @@ class ExampleRobolectricTest {
         assertTrue(GameViewModel.ARENA_BATTLE_BACKGROUNDS.contains(R.drawable.bg_vlasta_2))
         assertTrue(GameViewModel.ARENA_BATTLE_BACKGROUNDS.contains(R.drawable.bg_davina))
         assertTrue(GameViewModel.ARENA_BATTLE_BACKGROUNDS.contains(R.drawable.bg_leya_2))
+        assertTrue(GameViewModel.ARENA_BATTLE_BACKGROUNDS.contains(R.drawable.bg_vasilisa_2))
 
         // Verify Career stages use expected backgrounds
         val chapters = vm.campaignChapters.value
         assertEquals(R.drawable.bg_iva, chapters[0].stages.first { it.id == 103 }.battleBgRes)
         assertEquals(R.drawable.bg_alisa, chapters[0].stages.first { it.id == 105 }.battleBgRes)
+        assertEquals(R.drawable.bg_vasilisa_2, chapters[1].stages.first { it.id == 202 }.battleBgRes)
         assertEquals(R.drawable.bg_vlasta_2, chapters[1].stages.first { it.id == 203 }.battleBgRes)
         assertEquals(R.drawable.bg_griselda, chapters[1].stages.first { it.id == 205 }.battleBgRes)
+        assertEquals(R.drawable.bg_vasilisa_2, chapters[2].stages.first { it.id == 301 }.battleBgRes)
         assertEquals(R.drawable.bg_leya, chapters[2].stages.first { it.id == 302 }.battleBgRes)
         assertEquals(R.drawable.bg_isolda, chapters[2].stages.first { it.id == 305 }.battleBgRes)
         assertEquals(R.drawable.bg_leya, chapters[3].stages.first { it.id == 401 }.battleBgRes)
@@ -5394,11 +5397,11 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.7", raw.contains("\"versionName\": \"1.7\""))
-                assertTrue("version.json must target plump_heroes_1_7.apk", raw.contains("plump_heroes_1_7.apk"))
+                assertTrue("version.json must target 1.7.1", raw.contains("\"versionName\": \"1.7.1\""))
+                assertTrue("version.json must target plump_heroes_1_7_1.apk", raw.contains("plump_heroes_1_7_1.apk"))
                 assertTrue(
-                    "version.json must include exact v1.7 changelog",
-                    raw.contains("Обновлены сюжетные диалоги глав 1–4, добавлена карта мира в бонусную галерею после 1-2 и уточнено получение четвёртого амулета на 4-4.")
+                    "version.json must include exact v1.7.1 changelog",
+                    raw.contains("Обновлены фоны уровней и изменены изображения Эванды.")
                 )
                 secretNames.forEach { secret ->
                     assertFalse("version.json must not mention $secret", raw.contains(secret, ignoreCase = true))

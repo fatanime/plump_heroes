@@ -90,7 +90,7 @@ internal val chapter2StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "2-2 На границе с Востоком — Песчаный рубеж",
         titleEn = "2-2 At the Eastern Border — Sandy Frontier",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vasilisa_2,
         lines = listOf(
             StoryLine(
                 speakerId = "witch",
@@ -135,7 +135,7 @@ internal val chapter2StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "2-2 На границе с Востоком — Дорога на Розвиль",
         titleEn = "2-2 At the Eastern Border — Road to Roseville",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vasilisa_2,
         lines = listOf(
             StoryLine(
                 speakerId = "brunhilde",

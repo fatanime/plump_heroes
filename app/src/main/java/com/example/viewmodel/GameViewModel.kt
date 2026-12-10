@@ -206,7 +206,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             com.example.R.drawable.bg_leya,
             com.example.R.drawable.bg_vlasta_2,
             com.example.R.drawable.bg_davina,
-            com.example.R.drawable.bg_leya_2
+            com.example.R.drawable.bg_leya_2,
+            com.example.R.drawable.bg_vasilisa_2
         )
     }
 

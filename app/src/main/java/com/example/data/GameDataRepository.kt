@@ -719,7 +719,7 @@ class GameDataRepository(context: Context) {
                         stars = 0, isUnlocked = false,
                         rewardGold = 520, rewardGems = 30, rewardExp = 115,
                         rewardArtifactId = null,
-                        battleBgRes = R.drawable.bg_vasilisa
+                        battleBgRes = R.drawable.bg_vasilisa_2
                     ),
                     CampaignStage(
                         id = 203, chapterId = 2, stageNumber = 3,
@@ -787,7 +787,7 @@ class GameDataRepository(context: Context) {
                         stars = 0, isUnlocked = false,
                         rewardGold = 825, rewardGems = 50, rewardExp = 200,
                         rewardArtifactId = null,
-                        battleBgRes = R.drawable.bg_vasilisa
+                        battleBgRes = R.drawable.bg_vasilisa_2
                     ),
                     CampaignStage(
                         id = 302, chapterId = 3, stageNumber = 2,

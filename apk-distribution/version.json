@@ -1,7 +1,7 @@
 {
-  "versionCode": 40,
-  "versionName": "1.7",
-  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_7.apk",
-  "changelogRu": "Обновлены сюжетные диалоги глав 1–4, добавлена карта мира в бонусную галерею после 1-2 и уточнено получение четвёртого амулета на 4-4.",
-  "changelogEn": "Updated story dialogues across Chapters 1–4, added the world map to Bonus Gallery after stage 1-2, and refined the fourth amulet reward at stage 4-4."
+  "versionCode": 41,
+  "versionName": "1.7.1",
+  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_7_1.apk",
+  "changelogRu": "Обновлены фоны уровней и изменены изображения Эванды.",
+  "changelogEn": "Updated stage backgrounds and refreshed Evanda's portraits."
 }

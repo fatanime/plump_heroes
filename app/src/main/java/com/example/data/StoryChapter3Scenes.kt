@@ -16,7 +16,7 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.BEFORE_BATTLE,
         titleRu = "3-1 Восточная пустыня — Жаркий переход",
         titleEn = "3-1 Eastern Desert — Scorching Crossing",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vasilisa_2,
         lines = listOf(
             StoryLine(
                 speakerId = "berta",
@@ -52,7 +52,7 @@ internal val chapter3StoryScenes: List<StoryScene> = listOf(
         trigger = StoryTrigger.AFTER_VICTORY,
         titleRu = "3-1 Восточная пустыня — Прохлада Севера",
         titleEn = "3-1 Eastern Desert — Chill of the North",
-        backgroundRes = R.drawable.bg_vasilisa,
+        backgroundRes = R.drawable.bg_vasilisa_2,
         lines = listOf(
             StoryLine(
                 speakerId = "olga",
