@@ -40,9 +40,10 @@ object AppUpdateChecker {
     }
 
     fun parseRemoteVersionJson(rawJson: String): RemoteAppVersionInfo? {
-        if (rawJson.isBlank()) return null
+        val cleaned = rawJson.trimStart('\uFEFF').trim()
+        if (cleaned.isBlank()) return null
         return runCatching {
-            val obj = JSONObject(rawJson)
+            val obj = JSONObject(cleaned)
             val versionCode = obj.optInt("versionCode", -1)
             val versionName = obj.optString("versionName", "").trim()
             val apkUrl = obj.optString("apkUrl", "").trim()
@@ -115,13 +116,17 @@ object AppUpdateChecker {
     private fun fetchUrlText(urlStr: String): String? {
         var conn: HttpURLConnection? = null
         return runCatching {
-            val url = URL(urlStr)
+            val separator = if ('?' in urlStr) '&' else '?'
+            val bustedUrl = "$urlStr${separator}t=${System.currentTimeMillis()}"
+            val url = URL(bustedUrl)
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 5000
+                connectTimeout = 6000
+                readTimeout = 6000
                 useCaches = false
-                setRequestProperty("Cache-Control", "no-cache")
+                instanceFollowRedirects = true
+                setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode in 200..299) {

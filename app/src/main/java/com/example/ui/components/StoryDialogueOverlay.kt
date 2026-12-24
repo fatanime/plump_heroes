@@ -146,14 +146,16 @@ fun StoryDialogueOverlay(
         val minDialogTextHeight = if (isCompactHeight) 52.dp else 68.dp
         val maxDialogTextHeight = (maxHeight * 0.28f).coerceIn(92.dp, 220.dp)
 
-        // Fullscreen Location Background
-        Image(
-            painter = painterResource(id = scene.backgroundRes),
+        // Fullscreen Animated Live Location Background with Parallax
+        LiveParallaxBackground(
+            imageRes = scene.backgroundRes,
             contentDescription = if (GameLocaleState.isEnglish) scene.titleEn else scene.titleRu,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.92f)
+            imageAlpha = 0.92f,
+            particleColor = Color(0xFFFFE082),
+            particleCount = 16,
+            driftScale = 1.12f,
+            maxPanDp = 18f,
+            modifier = Modifier.fillMaxSize()
         )
 
         // Atmospheric Visual Novel Vignette

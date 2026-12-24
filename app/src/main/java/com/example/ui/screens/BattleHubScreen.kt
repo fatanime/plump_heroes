@@ -160,7 +160,7 @@ fun BattleHubScreen(
 
     // Weekly World Boss live stats
     val worldBoss = remember(currentTime) { resolveCurrentWeeklyWorldBoss(currentTime) }
-    val worldBossUnlocked = profile.level >= WORLD_BOSS_MIN_PLAYER_LEVEL
+    val worldBossUnlocked = remember(chapters) { isWorldBossUnlocked(chapters) }
     val worldBossDmg = remember(profile.worldBossWeekKey, profile.worldBossTotalDamage, currentTime) {
         computeWorldBossTotalDamageThisWeek(profile, currentTime)
     }
@@ -401,7 +401,7 @@ fun BattleHubScreen(
                             ) {
                                 Text(
                                     text = if (!worldBossUnlocked) {
-                                        tr("🔒 Ур. $WORLD_BOSS_MIN_PLAYER_LEVEL", "🔒 Lv. $WORLD_BOSS_MIN_PLAYER_LEVEL")
+                                        tr("🔒 Карьера", "🔒 Career")
                                     } else {
                                         tr("🔥 БОСС • $worldBossRemaining/$WORLD_BOSS_DAILY_ATTEMPTS", "🔥 BOSS • $worldBossRemaining/$WORLD_BOSS_DAILY_ATTEMPTS")
                                     },

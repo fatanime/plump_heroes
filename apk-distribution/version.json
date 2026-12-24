@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "1.7.2",
-  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_7_2.apk",
-  "changelogRu": "С наступающим Новым годом и Рождеством! Пусть этот год принесёт удачу и яркие победы. В обновлении: интерактивная карта в Карьере, улучшенные сценки диалогов, бонусы комплектов артефактов, стихийные синергии, пресеты отрядов, еженедельный Мировой Босс и достижения в Трофеях.",
-  "changelogEn": "Merry Christmas and Happy New Year! Wishing you luck and glorious victories. Update includes: interactive Career map, polished story dialogues, artifact set bonuses, elemental synergies, squad presets, Weekly World Boss, and Achievements in Trophies."
+  "versionCode": 43,
+  "versionName": "1.7.3",
+  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_7_3.apk",
+  "changelogRu": "С наступающим Новым годом и Рождеством! Пусть этот год принесёт удачу и яркие победы. В обновлении 1.7.3: вкладка заточки экипировки до +10 в Кузнице (с 5 уровня) с обучением от Гринпай и Блюсвит, уровень заточки в карточках героинь и полный перенос названий, сохранение выбранного облика персонажа, живой фон с параллаксом и переработанный одноэтапный Мировой Босс (открывается после прохождения Карьеры с уведомлением).",
+  "changelogEn": "Merry Christmas and Happy New Year! Wishing you luck and glorious victories. Update 1.7.3 includes: Forge Honing tab up to +10 (unlocks at level 5) with tutorial from Greenpie and Bluesweet, enhancement levels and wrapped gear names on hero cards, saving your chosen hero look, live parallax backgrounds, and reworked single-stage World Boss (unlocks after clearing the Career with an unlock notice)."
 }

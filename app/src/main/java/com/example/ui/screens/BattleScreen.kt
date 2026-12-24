@@ -127,14 +127,21 @@ fun BattleScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Battle background image at full opacity 1.0f with light darkening scrim
-        Image(
-            painter = painterResource(battleState.battleBgRes),
+        // Live animated battle background with ambient drift, tilt parallax & floating motes
+        com.example.ui.components.LiveParallaxBackground(
+            imageRes = battleState.battleBgRes,
             contentDescription = tr("Фон битвы", "Battle background"),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(1.0f)
+            imageAlpha = 1.0f,
+            particleColor = when {
+                battleState.isWorldBoss -> Color(0xFFFFAB91)
+                battleState.campaignChapter == 3 -> Color(0xFFFFCC80)
+                battleState.campaignChapter == 1 -> Color(0xFFC5E1A5)
+                else -> Color(0xFFE1BEE7)
+            },
+            particleCount = 20,
+            driftScale = 1.13f,
+            maxPanDp = 20f,
+            modifier = Modifier.fillMaxSize()
         )
 
         // Light translucent scrim overlay (легкое затемнение)
@@ -161,6 +168,63 @@ fun BattleScreen(
                 onSetSpeed = onSetSpeed,
                 onSurrender = { showSurrenderConfirmDialog = true }
             )
+
+            // Shared World Boss Total HP Pool Bar (single-stage mode)
+            if (battleState.isWorldBoss && battleState.worldBossPoolMaxHp > 0) {
+                val hpFraction = (battleState.worldBossPoolRemainingHp.toFloat() / battleState.worldBossPoolMaxHp.toFloat()).coerceIn(0f, 1f)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xDD220B16),
+                    border = BorderStroke(1.2.dp, Color(0xFFFF7043)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .testTag("world_boss_pool_hp_bar")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("🔥 Общее HP Босса", "🔥 Boss Total HP"),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFFFCCBC)
+                            )
+                            Text(
+                                text = "${battleState.worldBossPoolRemainingHp} / ${battleState.worldBossPoolMaxHp}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = GameGoldLight
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFF140914))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(hpFraction)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color(0xFFD84315), Color(0xFFFF7043), GameGold)
+                                        )
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
 
             // ENEMY 2x2 BOARD
             Column(
@@ -459,9 +523,9 @@ fun BattleScreen(
             )
         }
 
-        // BATTLE START HEROINE QUOTE BANNER
-        val startQuote = battleState.battleStartQuote
-        val currentBossQuote = bossQuoteSequence.getOrNull(bossQuoteIndex)
+        // BATTLE START HEROINE QUOTE BANNER (disabled for World Boss)
+        val startQuote = if (battleState.isWorldBoss) null else battleState.battleStartQuote
+        val currentBossQuote = if (battleState.isWorldBoss) null else bossQuoteSequence.getOrNull(bossQuoteIndex)
         val isShowingBossQuote = currentBossQuote != null && !dismissedBossQuote
         AnimatedVisibility(
             visible = startQuote != null &&
@@ -484,10 +548,11 @@ fun BattleScreen(
             }
         }
 
-        // BOSS MID-BATTLE DIALOGUE BANNER (triggers at <= 50% Boss HP without pausing combat)
+        // BOSS MID-BATTLE DIALOGUE BANNER (triggers at <= 50% Boss HP without pausing combat; disabled for World Boss)
         AnimatedVisibility(
             visible = currentBossQuote != null &&
                 !dismissedBossQuote &&
+                !battleState.isWorldBoss &&
                 battleState.phase != BattlePhase.VICTORY &&
                 battleState.phase != BattlePhase.DEFEAT,
             enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(260)) + slideInVertically { -it / 2 },

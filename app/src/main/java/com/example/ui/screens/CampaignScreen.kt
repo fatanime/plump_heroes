@@ -322,10 +322,13 @@ private fun AvresiaInteractiveMapCard(
             val w = maxWidth
             val h = maxHeight
 
-            Image(
-                painter = painterResource(id = mapDrawable),
+            com.example.ui.components.LiveParallaxBackground(
+                imageRes = mapDrawable,
                 contentDescription = tr("Карта Аврезии", "Map of Avresia"),
-                contentScale = ContentScale.Crop,
+                particleColor = GameGoldLight,
+                particleCount = 10,
+                driftScale = 1.09f,
+                maxPanDp = 10f,
                 modifier = Modifier.fillMaxSize()
             )
             Box(

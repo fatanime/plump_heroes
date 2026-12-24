@@ -71,6 +71,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _showCampaign100AchievementDialog = MutableStateFlow(false)
     val showCampaign100AchievementDialog: StateFlow<Boolean> = _showCampaign100AchievementDialog.asStateFlow()
 
+    private val _showWorldBossUnlockDialog = MutableStateFlow(false)
+    val showWorldBossUnlockDialog: StateFlow<Boolean> = _showWorldBossUnlockDialog.asStateFlow()
+
+    private var lastWorldBossCompanionIds: Set<String> = emptySet()
+
     private val _dailyQuests = MutableStateFlow<List<DailyQuestState>>(emptyList())
     val dailyQuests: StateFlow<List<DailyQuestState>> = _dailyQuests.asStateFlow()
 
@@ -190,6 +195,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun checkWorldBossUnlockNotice() {
+        val unlocked = isWorldBossUnlocked(_campaignChapters.value)
+        if (unlocked && !_playerProfile.value.isWorldBossUnlockNoticeShown) {
+            _showWorldBossUnlockDialog.value = true
+        } else if (!unlocked) {
+            _showWorldBossUnlockDialog.value = false
+        }
+    }
+
+    fun dismissWorldBossUnlockNotice() {
+        _showWorldBossUnlockDialog.value = false
+        if (!_playerProfile.value.isWorldBossUnlockNoticeShown) {
+            _playerProfile.update { it.copy(isWorldBossUnlockNoticeShown = true) }
+            repository.savePlayerProfile(_playerProfile.value)
+        }
+    }
+
     companion object {
         const val COLISEUM_COOLDOWN_MS = 24L * 3600L * 1000L
         const val COLISEUM_DAILY_LIMIT = COLISEUM_DAILY_ENTRY_LIMIT
@@ -244,6 +266,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         updateCampaignStageLocks(loadedProfile.level)
         checkCampaign100Completion()
+        checkWorldBossUnlockNotice()
         checkAndUnlockHeroes(loadedProfile.level)
         checkAndRegenerateArenaKeys()
         refreshArenaBots()
@@ -668,6 +691,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerHaptic(false)
     }
 
+    fun selectHeroPortrait(heroId: String, portraitResName: String): Boolean {
+        val hero = _allHeroes.value.firstOrNull { it.id == heroId } ?: return false
+        val unlockedKeys = getUnlockedHeroPortraitKeys(hero.id, hero.level)
+        if (portraitResName !in unlockedKeys) return false
+        val resolvedDrawable = resolveHeroDrawableByName(portraitResName, hero.imageRes)
+        _allHeroes.update { list ->
+            list.map {
+                if (it.id == heroId) {
+                    it.copy(
+                        selectedPortraitResName = portraitResName,
+                        imageRes = resolvedDrawable
+                    )
+                } else it
+            }
+        }
+        _inspectedHero.value = _allHeroes.value.firstOrNull { it.id == heroId }
+        repository.saveHeroesState(_allHeroes.value)
+        postDropMessage(
+            tr(
+                "Облик героини ${hero.localizedName()} сохранён!",
+                "${hero.localizedName()}'s look saved!"
+            )
+        )
+        triggerHaptic(true)
+        return true
+    }
+
     fun isDeckValid(deckIds: List<String?> = _playerProfile.value.activeDeckHeroIds): Boolean {
         return deckIds.size == 4 && deckIds.all { !it.isNullOrBlank() } && deckIds.filterNotNull().distinct().size == 4
     }
@@ -840,6 +890,61 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerHaptic(false)
         advanceDailyQuestProgress(QuestType.SELL_ARTIFACT, 1)
         reconcileInfeasibleUncompletedQuests()
+    }
+
+    fun completeForgeHoningTutorial() {
+        if (!_playerProfile.value.isForgeHoningTutorialCompleted) {
+            _playerProfile.update { it.copy(isForgeHoningTutorialCompleted = true) }
+            repository.savePlayerProfile(_playerProfile.value)
+        }
+    }
+
+    fun enhanceArtifact(artifactId: String): Boolean {
+        val profile = _playerProfile.value
+        if (profile.level < FORGE_HONING_MIN_PLAYER_LEVEL) {
+            postDropMessage(
+                tr(
+                    "Заточка открывается с $FORGE_HONING_MIN_PLAYER_LEVEL уровня игрока!",
+                    "Honing unlocks at player Lv. $FORGE_HONING_MIN_PLAYER_LEVEL!"
+                )
+            )
+            return false
+        }
+        val art = _inventoryArtifacts.value.firstOrNull { it.id == artifactId } ?: return false
+        if (art.enhanceLevel >= ARTIFACT_MAX_ENHANCE_LEVEL) {
+            postDropMessage(
+                tr(
+                    "Достигнут максимальный уровень заточки (+$ARTIFACT_MAX_ENHANCE_LEVEL)!",
+                    "Maximum enhancement level reached (+$ARTIFACT_MAX_ENHANCE_LEVEL)!"
+                )
+            )
+            return false
+        }
+        val cost = artifactHoningCost(art)
+        if (profile.gold < cost) {
+            postDropMessage(
+                tr(
+                    "Недостаточно золота для заточки ($cost 🪙)!",
+                    "Not enough gold to enhance ($cost 🪙)!"
+                )
+            )
+            return false
+        }
+        val newLevel = art.enhanceLevel + 1
+        _playerProfile.update { it.copy(gold = it.gold - cost) }
+        _inventoryArtifacts.update { list ->
+            list.map { if (it.id == artifactId) it.copy(enhanceLevel = newLevel) else it }
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+        repository.saveArtifacts(_inventoryArtifacts.value)
+        postDropMessage(
+            tr(
+                "✨ ${art.localizedName()} улучшен до (+$newLevel)!",
+                "✨ ${art.localizedName()} enhanced to (+$newLevel)!"
+            )
+        )
+        triggerHaptic(true)
+        return true
     }
 
     internal fun resolveBasicChestTargetRarity(roll: Int): CardRarity = when {
@@ -1898,6 +2003,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             syncMissingAmuletsFromClearedStages()
             updateCampaignStageLocks(profile.level)
             checkCampaign100Completion()
+            checkWorldBossUnlockNotice()
             checkAndUnlockHeroes(profile.level)
             refreshDailyQuestsIfNeeded()
             refreshArenaBots()
@@ -2695,6 +2801,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         updateCampaignStageLocks(newLvl)
         checkCampaign100Completion()
+        checkWorldBossUnlockNotice()
         checkAndUnlockHeroes(newLvl, clearedStageId)
         repository.savePlayerProfile(_playerProfile.value)
         repository.saveHeroesState(_allHeroes.value)
@@ -4101,15 +4208,51 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ----------------------------------------------------
-    // WEEKLY WORLD BOSS
+    // WEEKLY WORLD BOSS (SINGLE-STAGE SHARED HP POOL)
     // ----------------------------------------------------
+    private fun buildWorldBossBattleCard(
+        hero: HeroCard,
+        slotIndex: Int,
+        enemyLevel: Int,
+        isMainBoss: Boolean,
+        bossConfig: WeeklyWorldBossConfig,
+        cardIdSuffix: String
+    ): BattleCard {
+        val mult = 1.0 + (enemyLevel - 1) * 0.16
+        val hp = (hero.baseHp * mult * if (isMainBoss) 2.2 else 1.25).toInt().coerceAtLeast(120)
+        val armor = if (hero.heroType == HeroType.MELEE) (hero.baseArmor * mult).toInt() else 0
+        val atk = (hero.baseAtk * mult * if (isMainBoss) 1.2 else 0.95).toInt().coerceAtLeast(8)
+        val unlockedSkills = hero.copy(level = enemyLevel).getUnlockedSkills()
+        return BattleCard(
+            heroId = "worldboss_${bossConfig.weekKey}_$cardIdSuffix",
+            name = if (isMainBoss) tr(bossConfig.nameRu, bossConfig.nameEn) else hero.localizedName(),
+            title = tr("Ур. $enemyLevel", "Lv. $enemyLevel"),
+            heroType = hero.heroType,
+            rarity = hero.rarity,
+            element = hero.element,
+            imageRes = resolveHeroImageForEnemyTier(hero.id, ENEMY_PORTRAIT_TIER_3, hero.imageRes),
+            slotIndex = slotIndex,
+            isPlayer = false,
+            level = enemyLevel,
+            maxHp = hp,
+            currentHp = hp,
+            maxArmor = armor,
+            currentArmor = armor,
+            atk = atk,
+            attackPattern = hero.attackPattern,
+            skill = unlockedSkills.lastOrNull() ?: hero.activeSkill,
+            availableSkills = unlockedSkills,
+            portraitHeroId = hero.id
+        )
+    }
+
     fun startWorldBossBattle(nowMs: Long = System.currentTimeMillis()): Boolean {
         val profile = _playerProfile.value
-        if (profile.level < WORLD_BOSS_MIN_PLAYER_LEVEL) {
+        if (!isWorldBossUnlocked(_campaignChapters.value)) {
             postDropMessage(
                 tr(
-                    "Мировой Босс открывается с $WORLD_BOSS_MIN_PLAYER_LEVEL уровня!",
-                    "World Boss unlocks at Lv. $WORLD_BOSS_MIN_PLAYER_LEVEL!"
+                    "Мировой Босс откроется после прохождения всей Карьеры!",
+                    "World Boss unlocks after clearing the entire Career!"
                 )
             )
             return false
@@ -4177,39 +4320,31 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val baseTemplates = repository.getInitialHeroCards()
         val avgPlayerLevel = playerDeckHeroes.map { it.level }.average().toInt().coerceIn(3, MAX_HERO_LEVEL)
-        val enemyIds = listOf(bossConfig.bossHeroId) + bossConfig.supportHeroIds
-        val enemyBattleCards = enemyIds.take(4).mapIndexed { slotIndex, heroId ->
-            val baseHero = baseTemplates.firstOrNull { it.id == heroId } ?: baseTemplates.first()
-            val isMainBoss = slotIndex == 0
-            val enemyLevel = (avgPlayerLevel + if (isMainBoss) 2 else 0).coerceIn(3, MAX_HERO_LEVEL)
-            val mult = 1.0 + (enemyLevel - 1) * 0.16
-            val hp = (baseHero.baseHp * mult * if (isMainBoss) 2.2 else 1.25).toInt().coerceAtLeast(120)
-            val armor = if (baseHero.heroType == HeroType.MELEE) (baseHero.baseArmor * mult).toInt() else 0
-            val atk = (baseHero.baseAtk * mult * if (isMainBoss) 1.2 else 0.95).toInt().coerceAtLeast(8)
-            val unlockedSkills = baseHero.copy(level = enemyLevel).getUnlockedSkills()
-            BattleCard(
-                heroId = "worldboss_${bossConfig.weekKey}_$slotIndex",
-                name = if (isMainBoss) tr(bossConfig.nameRu, bossConfig.nameEn) else baseHero.localizedName(),
-                title = tr("Ур. $enemyLevel", "Lv. $enemyLevel"),
-                heroType = baseHero.heroType,
-                rarity = baseHero.rarity,
-                element = baseHero.element,
-                imageRes = resolveHeroImageForEnemyTier(baseHero.id, ENEMY_PORTRAIT_TIER_3, baseHero.imageRes),
-                slotIndex = slotIndex,
-                isPlayer = false,
-                level = enemyLevel,
-                maxHp = hp,
-                currentHp = hp,
-                maxArmor = armor,
-                currentArmor = armor,
-                atk = atk,
-                attackPattern = baseHero.attackPattern,
-                skill = unlockedSkills.lastOrNull() ?: baseHero.activeSkill,
-                availableSkills = unlockedSkills,
-                portraitHeroId = baseHero.id
+        val lineup = selectWorldBossLineup(
+            bossHeroId = bossConfig.bossHeroId,
+            allTemplates = baseTemplates,
+            previousCompanionIds = lastWorldBossCompanionIds
+        )
+        lastWorldBossCompanionIds = lineup.filter { !it.isBoss }.map { it.hero.id }.toSet()
+        val bossSlotIndex = lineup.firstOrNull { it.isBoss }?.slotIndex ?: 0
+
+        val enemyBattleCards = lineup.map { assignment ->
+            val enemyLevel = (avgPlayerLevel + if (assignment.isBoss) 2 else 0).coerceIn(3, MAX_HERO_LEVEL)
+            buildWorldBossBattleCard(
+                hero = assignment.hero,
+                slotIndex = assignment.slotIndex,
+                enemyLevel = enemyLevel,
+                isMainBoss = assignment.isBoss,
+                bossConfig = bossConfig,
+                cardIdSuffix = "${assignment.slotIndex}_init"
             )
         }
 
+        // Boss total HP = sum of all cards' HP across 3 waves
+        val totalWaveCount = 3
+        val poolMaxHp = (enemyBattleCards.sumOf { it.maxHp } * totalWaveCount).coerceAtLeast(1000)
+
+        var reinforcementCounter = 0
         battleViewModel.startBattle(
             playerCards = playerBattleCards,
             enemyCards = enemyBattleCards,
@@ -4224,14 +4359,39 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             isBoss = true,
             isWorldBoss = true,
             worldBossWeekKey = bossConfig.weekKey,
+            worldBossPoolMaxHp = poolMaxHp,
+            worldBossHeroId = bossConfig.bossHeroId,
+            worldBossBossSlot = bossSlotIndex,
+            worldBossAvgLevel = avgPlayerLevel,
+            worldBossReinforcementProvider = { slotIdx, activeIds, avgLvl ->
+                val picked = pickWorldBossReplacementCompanion(
+                    slotIndex = slotIdx,
+                    bossHeroId = bossConfig.bossHeroId,
+                    activeHeroIds = activeIds,
+                    allTemplates = baseTemplates
+                )
+                reinforcementCounter++
+                buildWorldBossBattleCard(
+                    hero = picked,
+                    slotIndex = slotIdx,
+                    enemyLevel = avgLvl.coerceIn(3, MAX_HERO_LEVEL),
+                    isMainBoss = false,
+                    bossConfig = bossConfig,
+                    cardIdSuffix = "${slotIdx}_r$reinforcementCounter"
+                )
+            },
             onBattleEnd = { isVictory, endState -> handleBattleFinished(isVictory, endState) }
         )
         return true
     }
 
     private fun handleWorldBossBattleFinished(isVictory: Boolean, state: BattleState) {
-        val dmgDealt = state.enemyCards.sumOf { (it.maxHp - it.currentHp.coerceAtLeast(0)).coerceAtLeast(0) }
-            .coerceAtLeast(if (isVictory) 500 else 100)
+        val dmgDealt = if (state.worldBossDamageDealtThisBattle > 0) {
+            state.worldBossDamageDealtThisBattle
+        } else {
+            state.enemyCards.sumOf { (it.maxHp - it.currentHp.coerceAtLeast(0)).coerceAtLeast(0) }
+                .coerceAtLeast(if (isVictory) state.worldBossPoolMaxHp else 0)
+        }
         val weekKey = state.worldBossWeekKey ?: computeCurrentWorldBossWeekKey()
         _playerProfile.update { p ->
             val sameWeek = p.worldBossWeekKey == weekKey

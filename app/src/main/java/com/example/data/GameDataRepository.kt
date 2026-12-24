@@ -1427,6 +1427,8 @@ class GameDataRepository(context: Context) {
             putInt("world_boss_attempts_used_today", profile.worldBossAttemptsUsedToday)
             putString("world_boss_claimed_milestones", profile.worldBossClaimedMilestones.joinToString(","))
             putString("claimed_achievement_ids", profile.claimedAchievementIds.joinToString(","))
+            putBoolean("forge_honing_tutorial_completed", profile.isForgeHoningTutorialCompleted)
+            putBoolean("world_boss_unlock_notice_shown", profile.isWorldBossUnlockNoticeShown)
             apply()
         }
     }
@@ -1586,7 +1588,9 @@ class GameDataRepository(context: Context) {
             worldBossAttemptsDate = prefs.getString("world_boss_attempts_date", null)?.takeIf { it.isNotBlank() },
             worldBossAttemptsUsedToday = prefs.getInt("world_boss_attempts_used_today", 0),
             worldBossClaimedMilestones = wbMilestones,
-            claimedAchievementIds = claimedAchievementIds
+            claimedAchievementIds = claimedAchievementIds,
+            isForgeHoningTutorialCompleted = prefs.getBoolean("forge_honing_tutorial_completed", false),
+            isWorldBossUnlockNoticeShown = prefs.getBoolean("world_boss_unlock_notice_shown", false)
         )
     }
 
@@ -1604,6 +1608,7 @@ class GameDataRepository(context: Context) {
                 put("effectDescription", art.effectDescription)
                 put("iconSymbol", art.iconSymbol)
                 put("setTag", art.setTag ?: "")
+                put("enhanceLevel", art.enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL))
             }
             jsonArray.put(obj)
         }
@@ -1636,7 +1641,8 @@ class GameDataRepository(context: Context) {
                         hpBonus = obj.optInt("hpBonus", 0),
                         effectDescription = desc,
                         iconSymbol = obj.optString("iconSymbol", catalogItem?.iconSymbol ?: "💎"),
-                        setTag = obj.optString("setTag", catalogItem?.setTag ?: "").takeIf { it.isNotBlank() }
+                        setTag = obj.optString("setTag", catalogItem?.setTag ?: "").takeIf { it.isNotBlank() },
+                        enhanceLevel = obj.optInt("enhanceLevel", 0).coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL)
                     ).withClampedHp()
                 )
             }
@@ -1711,6 +1717,7 @@ class GameDataRepository(context: Context) {
                 put("baseArmor", hero.baseArmor)
                 put("baseHp", hero.baseHp)
                 put("imageResName", hero.resolveImageName())
+                put("selectedPortraitResName", hero.selectedPortraitResName ?: "")
             }
             jsonArray.put(obj)
         }
@@ -1744,7 +1751,10 @@ class GameDataRepository(context: Context) {
                     val loadedAtk = if (saved.has("baseAtk")) saved.optInt("baseAtk", expectedAtk).coerceAtLeast(expectedAtk) else expectedAtk
                     val loadedArmor = if (saved.has("baseArmor")) saved.optInt("baseArmor", expectedArmor).coerceAtLeast(expectedArmor) else expectedArmor
                     val loadedHp = if (saved.has("baseHp")) saved.optInt("baseHp", expectedHp).coerceAtLeast(expectedHp) else expectedHp
-                    val targetImageName = resolveHeroImageNameForLevel(
+                    val savedSelectedPortrait = saved.optString("selectedPortraitResName", "").takeIf {
+                        it.isNotBlank() && it in getUnlockedHeroPortraitKeys(hero.id, loadedLevel)
+                    }
+                    val targetImageName = savedSelectedPortrait ?: resolveHeroImageNameForLevel(
                         hero.id,
                         loadedLevel,
                         saved.optString("imageResName", hero.resolveImageName())
@@ -1759,7 +1769,8 @@ class GameDataRepository(context: Context) {
                         baseAtk = loadedAtk,
                         baseArmor = loadedArmor,
                         baseHp = loadedHp,
-                        imageRes = resolveHeroDrawableByName(targetImageName, hero.imageRes)
+                        imageRes = resolveHeroDrawableByName(targetImageName, hero.imageRes),
+                        selectedPortraitResName = savedSelectedPortrait
                     )
                 } else hero.withUpdatedImageForLevel()
             }
@@ -1849,6 +1860,8 @@ data class SaveImportResult(
             put("worldBossAttemptsUsedToday", profile.worldBossAttemptsUsedToday)
             put("worldBossClaimedMilestones", org.json.JSONArray(profile.worldBossClaimedMilestones.toList()))
             put("claimedAchievementIds", org.json.JSONArray(profile.claimedAchievementIds.toList()))
+            put("isForgeHoningTutorialCompleted", profile.isForgeHoningTutorialCompleted)
+            put("isWorldBossUnlockNoticeShown", profile.isWorldBossUnlockNoticeShown)
         }
         root.put("profile", pObj)
 
@@ -1866,6 +1879,7 @@ data class SaveImportResult(
                 put("baseArmor", hero.baseArmor)
                 put("baseHp", hero.baseHp)
                 put("imageResName", hero.resolveImageName())
+                put("selectedPortraitResName", hero.selectedPortraitResName ?: "")
             }
             hArray.put(hObj)
         }
@@ -1884,6 +1898,7 @@ data class SaveImportResult(
                 put("effectDescription", art.effectDescription)
                 put("iconSymbol", art.iconSymbol)
                 put("setTag", art.setTag ?: "")
+                put("enhanceLevel", art.enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL))
             }
             aArray.put(aObj)
         }
@@ -2053,7 +2068,9 @@ data class SaveImportResult(
                 worldBossAttemptsDate = pObj.optString("worldBossAttemptsDate", "").takeIf { it.isNotBlank() },
                 worldBossAttemptsUsedToday = pObj.optInt("worldBossAttemptsUsedToday", 0),
                 worldBossClaimedMilestones = wbMilestonesSet,
-                claimedAchievementIds = claimedAchSet
+                claimedAchievementIds = claimedAchSet,
+                isForgeHoningTutorialCompleted = pObj.optBoolean("isForgeHoningTutorialCompleted", false),
+                isWorldBossUnlockNoticeShown = pObj.optBoolean("isWorldBossUnlockNoticeShown", false)
             )
 
             val hArray = root.optJSONArray("heroes")
@@ -2083,7 +2100,10 @@ data class SaveImportResult(
                     val loadedAtk = if (saved.has("baseAtk")) saved.optInt("baseAtk", expectedAtk).coerceAtLeast(expectedAtk) else expectedAtk
                     val loadedArmor = if (saved.has("baseArmor")) saved.optInt("baseArmor", expectedArmor).coerceAtLeast(expectedArmor) else expectedArmor
                     val loadedHp = if (saved.has("baseHp")) saved.optInt("baseHp", expectedHp).coerceAtLeast(expectedHp) else expectedHp
-                    val targetImageName = resolveHeroImageNameForLevel(
+                    val savedSelectedPortrait = saved.optString("selectedPortraitResName", "").takeIf {
+                        it.isNotBlank() && it in getUnlockedHeroPortraitKeys(defaultHero.id, loadedLevel)
+                    }
+                    val targetImageName = savedSelectedPortrait ?: resolveHeroImageNameForLevel(
                         defaultHero.id,
                         loadedLevel,
                         saved.optString("imageResName", defaultHero.resolveImageName())
@@ -2098,7 +2118,8 @@ data class SaveImportResult(
                         baseAtk = loadedAtk,
                         baseArmor = loadedArmor,
                         baseHp = loadedHp,
-                        imageRes = resolveHeroDrawableByName(targetImageName, defaultHero.imageRes)
+                        imageRes = resolveHeroDrawableByName(targetImageName, defaultHero.imageRes),
+                        selectedPortraitResName = savedSelectedPortrait
                     )
                 } else defaultHero.withUpdatedImageForLevel()
             }
@@ -2127,7 +2148,8 @@ data class SaveImportResult(
                             hpBonus = aObj.optInt("hpBonus", 0),
                             effectDescription = desc,
                             iconSymbol = aObj.optString("iconSymbol", catalogItem?.iconSymbol ?: "💎"),
-                            setTag = aObj.optString("setTag", catalogItem?.setTag ?: "").takeIf { it.isNotBlank() }
+                            setTag = aObj.optString("setTag", catalogItem?.setTag ?: "").takeIf { it.isNotBlank() },
+                            enhanceLevel = aObj.optInt("enhanceLevel", 0).coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL)
                         ).withClampedHp()
                     )
                 }

@@ -153,7 +153,9 @@ data class PlayerProfile(
     val worldBossAttemptsDate: String? = null,
     val worldBossAttemptsUsedToday: Int = 0,
     val worldBossClaimedMilestones: Set<Int> = emptySet(),
-    val claimedAchievementIds: Set<String> = emptySet()
+    val claimedAchievementIds: Set<String> = emptySet(),
+    val isForgeHoningTutorialCompleted: Boolean = false,
+    val isWorldBossUnlockNoticeShown: Boolean = false
 )
 
 const val CAREER_AUTO_BATTLE_COOLDOWN_MS = 2L * 60L * 60L * 1000L

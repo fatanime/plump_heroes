@@ -37,9 +37,11 @@ import com.example.ui.theme.*
 @Composable
 fun WorldBossDialog(
     profile: PlayerProfile,
+    chapters: List<CampaignChapter> = emptyList(),
     onStartBattle: () -> Unit,
     onClaimMilestone: (Int) -> Unit,
     onDismiss: () -> Unit,
+    onEditSquad: (() -> Unit)? = null,
     nowMs: Long = System.currentTimeMillis()
 ) {
     val bossConfig = remember(nowMs) { resolveCurrentWeeklyWorldBoss(nowMs) }
@@ -58,7 +60,7 @@ fun WorldBossDialog(
         computeWorldBossRemainingAttemptsToday(profile, nowMs)
     }
 
-    val isUnlocked = profile.level >= WORLD_BOSS_MIN_PLAYER_LEVEL
+    val isUnlocked = remember(chapters) { isWorldBossUnlocked(chapters) }
     val canFight = isUnlocked && remainingAttempts > 0
     val progressFraction = (totalDmg.toFloat() / bossConfig.maxPoolHp.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val bossPortraitRes = remember(bossConfig.bossHeroId) {
@@ -190,6 +192,25 @@ fun WorldBossDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Single-stage rules card
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF1D132B),
+                        border = BorderStroke(1.dp, Color(0xFF5D3A4F)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = tr(
+                                "Единый бой против босса с общим запасом HP всех волн. Побеждённые спутники заменяются со следующего хода. Каждый заход — 3 новые карты поддержки!",
+                                "Single battle against the boss with a shared HP pool of all waves. Defeated companions are replaced next turn. Each entry brings 3 fresh companions!"
+                            ),
+                            fontSize = 11.sp,
+                            color = Color(0xFFDCD0EC),
+                            lineHeight = 15.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+
                     // Weekly Damage Progress Bar
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(
@@ -328,7 +349,26 @@ fun WorldBossDialog(
                         }
                     }
 
-                    // Launch Button
+                    // Action buttons: Edit Squad + Launch
+                    if (isUnlocked && onEditSquad != null) {
+                        OutlinedButton(
+                            onClick = onEditSquad,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = GameGoldLight),
+                            border = BorderStroke(1.dp, GameGold.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("world_boss_edit_squad_button")
+                        ) {
+                            Text(
+                                text = tr("Выбрать отряд", "Choose Squad"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
                     Button(
                         onClick = onStartBattle,
                         enabled = canFight,
@@ -349,8 +389,8 @@ fun WorldBossDialog(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = tr(
-                                    "Откроется на $WORLD_BOSS_MIN_PLAYER_LEVEL уровне",
-                                    "Unlocks at Lv. $WORLD_BOSS_MIN_PLAYER_LEVEL"
+                                    "Пройдите всю Карьеру",
+                                    "Clear the entire Career"
                                 ),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.sp

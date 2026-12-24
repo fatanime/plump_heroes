@@ -63,6 +63,7 @@ fun MainScreen(viewModel: GameViewModel) {
     val selectedCampaignChapterId by viewModel.selectedCampaignChapterId.collectAsStateWithLifecycle()
     val isCampaign100Percent by viewModel.isCampaign100Percent.collectAsStateWithLifecycle()
     val showCampaign100AchievementDialog by viewModel.showCampaign100AchievementDialog.collectAsStateWithLifecycle()
+    val showWorldBossUnlockDialog by viewModel.showWorldBossUnlockDialog.collectAsStateWithLifecycle()
     val dailyQuests by viewModel.dailyQuests.collectAsStateWithLifecycle()
     val chestOpeningResult by viewModel.chestOpeningResult.collectAsStateWithLifecycle()
     val secretHeroUnlockedPopup by viewModel.secretHeroUnlockedPopup.collectAsStateWithLifecycle()
@@ -136,6 +137,7 @@ fun MainScreen(viewModel: GameViewModel) {
             chestOpeningResult != null -> viewModel.dismissChestOpening()
             showDailyQuestsDialog -> showDailyQuestsDialog = false
             showCampaign100AchievementDialog -> viewModel.dismissCampaign100Achievement()
+            showWorldBossUnlockDialog -> viewModel.dismissWorldBossUnlockNotice()
             activeStoryScene != null -> viewModel.completeActiveStoryScene()
             isStoryArchiveOpen -> isStoryArchiveOpen = false
             isWorldLoreOpen -> isWorldLoreOpen = false
@@ -273,7 +275,8 @@ fun MainScreen(viewModel: GameViewModel) {
                     onUpgradeLevel = { id -> viewModel.upgradeHeroLevel(id) },
                     onSelectSkill = { heroId, skillId -> viewModel.selectActiveSkill(heroId, skillId) },
                     onEquipArtifact = { heroId, artifactId -> viewModel.equipArtifact(heroId, artifactId) },
-                    onUnequipArtifact = { heroId, artifactId -> viewModel.unequipArtifact(heroId, artifactId) }
+                    onUnequipArtifact = { heroId, artifactId -> viewModel.unequipArtifact(heroId, artifactId) },
+                    onSelectPortrait = { heroId, portraitResName -> viewModel.selectHeroPortrait(heroId, portraitResName) }
                 )
             }
 
@@ -749,10 +752,15 @@ fun MainScreen(viewModel: GameViewModel) {
                     artifacts = inventoryArtifacts,
                     selectedArtifactIds = forgeSelectedArtifactIds,
                     equippedArtifactIds = allHeroes.flatMap { it.equippedArtifactIds }.toSet(),
+                    allHeroes = allHeroes,
+                    playerLevel = playerProfile.level,
+                    isHoningTutorialCompleted = playerProfile.isForgeHoningTutorialCompleted,
                     playerGold = playerProfile.gold,
                     onToggleSelectArtifact = { id -> viewModel.toggleForgeArtifactSelection(id) },
                     onCombineArtifacts = { viewModel.combineArtifacts() },
-                    onSellArtifact = { id, price -> viewModel.sellArtifact(id, price) }
+                    onSellArtifact = { id, price -> viewModel.sellArtifact(id, price) },
+                    onEnhanceArtifact = { id -> viewModel.enhanceArtifact(id) },
+                    onCompleteHoningTutorial = { viewModel.completeForgeHoningTutorial() }
                 )
                 2 -> {
                     when (activeHubSection) {
@@ -893,6 +901,7 @@ fun MainScreen(viewModel: GameViewModel) {
             if (showWorldBossDialog) {
                 com.example.ui.components.WorldBossDialog(
                     profile = playerProfile,
+                    chapters = campaignChapters,
                     onStartBattle = {
                         if (!viewModel.isDeckValid()) {
                             showWorldBossDialog = false
@@ -902,6 +911,10 @@ fun MainScreen(viewModel: GameViewModel) {
                         }
                     },
                     onClaimMilestone = { threshold -> viewModel.claimWorldBossMilestone(threshold) },
+                    onEditSquad = {
+                        showWorldBossDialog = false
+                        selectedNavTab = 0
+                    },
                     onDismiss = { showWorldBossDialog = false }
                 )
             }
@@ -917,7 +930,8 @@ fun MainScreen(viewModel: GameViewModel) {
                     onUpgradeLevel = { id -> viewModel.upgradeHeroLevel(id) },
                     onSelectSkill = { heroId, skillId -> viewModel.selectActiveSkill(heroId, skillId) },
                     onEquipArtifact = { heroId, artifactId -> viewModel.equipArtifact(heroId, artifactId) },
-                    onUnequipArtifact = { heroId, artifactId -> viewModel.unequipArtifact(heroId, artifactId) }
+                    onUnequipArtifact = { heroId, artifactId -> viewModel.unequipArtifact(heroId, artifactId) },
+                    onSelectPortrait = { heroId, portraitResName -> viewModel.selectHeroPortrait(heroId, portraitResName) }
                 )
             }
 
@@ -1335,6 +1349,66 @@ fun MainScreen(viewModel: GameViewModel) {
                 )
             }
 
+            // World Boss Unlocked Celebration Dialog (shown once after clearing entire Career)
+            if (showWorldBossUnlockDialog && !isTutorialActive && !showCampaign100AchievementDialog) {
+                AlertDialog(
+                    onDismissRequest = { viewModel.dismissWorldBossUnlockNotice() },
+                    modifier = Modifier.testTag("world_boss_unlocked_dialog"),
+                    title = {
+                        Text(
+                            text = tr("🔥 Новый режим открыт!", "🔥 New Mode Unlocked!"),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = GameGoldLight
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = tr(
+                                "Поздравляем с прохождением Карьеры! Теперь вам доступен режим «Мировой Босс» в Хабе битв.\n\nСразитесь против сильнейших владычиц в едином бою с общим запасом здоровья волн и забирайте еженедельные награды!",
+                                "Congratulations on clearing the Career! The Weekly World Boss mode is now unlocked in the Battle Hub.\n\nFace the mightiest sovereigns in a single-stage battle with a shared HP pool and earn weekly rewards!"
+                            ),
+                            fontSize = 13.sp,
+                            color = Color(0xFFE6DCF4),
+                            lineHeight = 19.sp
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.dismissWorldBossUnlockNotice()
+                                showWorldBossDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFE64A19),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = tr("К Боссу!", "Go to Boss!"),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        OutlinedButton(
+                            onClick = { viewModel.dismissWorldBossUnlockNotice() },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = BorderStroke(1.dp, Color(0xFF6B5399)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(tr("Позже", "Later"), fontSize = 13.sp)
+                        }
+                    },
+                    containerColor = GameSurfaceDark,
+                    shape = RoundedCornerShape(16.dp)
+                )
+            }
+
             // Remote GitHub APK Update Dialog (shown cleanly after onboarding & daily popups)
             if (
                 playerProfile.isStoryRead &&
@@ -1343,6 +1417,7 @@ fun MainScreen(viewModel: GameViewModel) {
                 dailyReward == null &&
                 fortuneWheelOffer == null &&
                 !showCampaign100AchievementDialog &&
+                !showWorldBossUnlockDialog &&
                 !showDailyQuestsDialog
             ) {
                 availableAppUpdate?.let { updateInfo ->

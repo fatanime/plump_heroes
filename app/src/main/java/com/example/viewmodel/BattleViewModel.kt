@@ -30,6 +30,7 @@ class BattleViewModel : ViewModel() {
     private var autoBattleJob: Job? = null
 
     private var onBattleEndCallback: ((isVictory: Boolean, state: BattleState) -> Unit)? = null
+    private var worldBossReinforcementProvider: ((slotIndex: Int, activeHeroIds: Set<String>, avgLevel: Int) -> BattleCard)? = null
     private var hapticTrigger: ((strong: Boolean) -> Unit)? = null
     private var hasReportedBattleEnd: Boolean = false
     internal var vasilisaCritRollOverride: Int? = null
@@ -72,14 +73,20 @@ class BattleViewModel : ViewModel() {
         isBoss: Boolean = false,
         isWorldBoss: Boolean = false,
         worldBossWeekKey: String? = null,
+        worldBossPoolMaxHp: Int = 0,
+        worldBossHeroId: String? = null,
+        worldBossBossSlot: Int = 0,
+        worldBossAvgLevel: Int = 1,
+        worldBossReinforcementProvider: ((slotIndex: Int, activeHeroIds: Set<String>, avgLevel: Int) -> BattleCard)? = null,
         onBattleEnd: (isVictory: Boolean, state: BattleState) -> Unit
     ) {
         this.onBattleEndCallback = onBattleEnd
+        this.worldBossReinforcementProvider = worldBossReinforcementProvider
         this.hasReportedBattleEnd = false
 
         val isPlayerFirst = if (isArena && !isColiseum && !isTower) Random.nextBoolean() else true
         val startPhase = if (isPlayerFirst) BattlePhase.PLAYER_TURN else BattlePhase.ENEMY_TURN
-        val startSpeaker = playerCards.filter { it.isAlive }.randomOrNull()
+        val startSpeaker = if (isWorldBoss) null else playerCards.filter { it.isAlive }.randomOrNull()
         val startQuote = startSpeaker?.let { pickHeroBattleQuote(it, QuoteContext.BATTLE_START) }
         val initialLogs = if (startQuote != null) {
             listOf(
@@ -90,6 +97,10 @@ class BattleViewModel : ViewModel() {
                 )
             )
         } else emptyList()
+
+        val resolvedPoolHp = if (isWorldBoss) {
+            worldBossPoolMaxHp.coerceAtLeast(enemyCards.sumOf { it.maxHp }.coerceAtLeast(1))
+        } else 0
 
         _battleState.value = BattleState(
             round = 1,
@@ -127,7 +138,13 @@ class BattleViewModel : ViewModel() {
             towerRuleLabel = towerRuleLabel,
             isBoss = isBoss,
             isWorldBoss = isWorldBoss,
-            worldBossWeekKey = worldBossWeekKey
+            worldBossWeekKey = worldBossWeekKey,
+            worldBossPoolMaxHp = resolvedPoolHp,
+            worldBossPoolRemainingHp = resolvedPoolHp,
+            worldBossHeroId = worldBossHeroId,
+            worldBossBossSlot = worldBossBossSlot,
+            worldBossAvgLevel = worldBossAvgLevel,
+            worldBossDamageDealtThisBattle = 0
         )
     }
 
@@ -140,7 +157,7 @@ class BattleViewModel : ViewModel() {
     }
 
     private fun tryBuildBossMidBattleQuote(state: BattleState): Pair<List<HeroBattleQuote>, List<BattleActionLog>>? {
-        if (!state.isBoss || state.hasTriggeredBossMidQuote || state.isCareerRaid) return null
+        if (!state.isBoss || state.hasTriggeredBossMidQuote || state.isCareerRaid || state.isWorldBoss) return null
         val bossCard = if (state.campaignStageId == 406) {
             state.enemyCards.firstOrNull { it.portraitHeroId == "demoness" || it.slotIndex == 3 }
                 ?: state.enemyCards.firstOrNull()
@@ -247,13 +264,68 @@ class BattleViewModel : ViewModel() {
     internal data class DotTickResult(
         val texts: List<FloatingCombatText>,
         val hitTargets: Set<Pair<Boolean, Int>>,
-        val logs: List<BattleActionLog>
+        val logs: List<BattleActionLog>,
+        val totalDamageDealt: Int = 0
     )
+
+    internal fun spawnWorldBossReinforcementsIfNeeded(): Int {
+        val state = _battleState.value ?: return 0
+        if (!state.isWorldBoss || state.worldBossPoolRemainingHp <= 0) return 0
+        val provider = worldBossReinforcementProvider
+
+        val updatedEnemies = state.enemyCards.map { it }.toMutableList()
+        val activeHeroIds = updatedEnemies
+            .filter { it.isAlive }
+            .map { it.portraitHeroId }
+            .toMutableSet()
+        var spawnedCount = 0
+        val spawnedNames = mutableListOf<String>()
+
+        for (i in updatedEnemies.indices) {
+            val card = updatedEnemies[i]
+            if (card.slotIndex == state.worldBossBossSlot) {
+                // Keep the Boss card permanently on the field while shared pool HP > 0
+                if (!card.isAlive || card.currentHp <= 0) {
+                    card.isAlive = true
+                    card.currentHp = card.maxHp
+                    card.currentArmor = card.maxArmor
+                }
+            } else if (!card.isAlive && provider != null) {
+                val replacement = provider.invoke(card.slotIndex, activeHeroIds, state.worldBossAvgLevel)
+                updatedEnemies[i] = replacement
+                activeHeroIds.add(replacement.portraitHeroId)
+                spawnedNames.add(replacement.localizedName())
+                spawnedCount++
+            }
+        }
+
+        if (spawnedCount > 0) {
+            val logEntry = BattleActionLog(
+                id = System.nanoTime(),
+                text = tr(
+                    "🔄 На поле выходит подкрепление: ${spawnedNames.joinToString(", ")}!",
+                    "🔄 Reinforcements arrive: ${spawnedNames.joinToString(", ")}!"
+                ),
+                isPlayerAction = false
+            )
+            _battleState.update {
+                it?.copy(
+                    enemyCards = updatedEnemies.sortedBy { c -> c.slotIndex },
+                    actionLogs = it.actionLogs + logEntry
+                )
+            }
+        }
+        return spawnedCount
+    }
 
     internal fun processTeamDotEffects(cards: List<BattleCard>, currentRound: Int, isPlayerTeam: Boolean): DotTickResult {
         val texts = mutableListOf<FloatingCombatText>()
         val hitTargets = mutableSetOf<Pair<Boolean, Int>>()
         val logs = mutableListOf<BattleActionLog>()
+        var totalDotDamage = 0
+        val stateSnap = _battleState.value
+        val isWorldBossEnemy = !isPlayerTeam && stateSnap?.isWorldBoss == true
+        val bossSlot = stateSnap?.worldBossBossSlot ?: 0
 
         for (card in cards) {
             if (!card.isAlive) continue
@@ -263,6 +335,7 @@ class BattleViewModel : ViewModel() {
             if (card.poisonRounds > 0 && currentRound > card.poisonAppliedRound) {
                 val poisonDmg = if (card.poisonFixedDamage > 0) card.poisonFixedDamage else (card.maxHp * 0.10).toInt().coerceAtLeast(1)
                 card.currentHp = (card.currentHp - poisonDmg).coerceAtLeast(0)
+                totalDotDamage += poisonDmg
                 card.poisonRounds = (card.poisonRounds - 1).coerceAtLeast(0)
                 if (card.poisonRounds == 0) {
                     card.poisonFixedDamage = 0
@@ -295,6 +368,7 @@ class BattleViewModel : ViewModel() {
                 val pct = if (card.burnPercent > 0) card.burnPercent else 10
                 val burnDmg = (card.maxHp * (pct / 100.0)).toInt().coerceAtLeast(1)
                 card.currentHp = (card.currentHp - burnDmg).coerceAtLeast(0)
+                totalDotDamage += burnDmg
                 card.burnRounds = (card.burnRounds - 1).coerceAtLeast(0)
                 tookDot = true
                 texts.add(
@@ -323,21 +397,32 @@ class BattleViewModel : ViewModel() {
             }
 
             if (card.currentHp <= 0) {
-                card.isAlive = false
-                logs.add(
-                    BattleActionLog(
-                        id = System.nanoTime() + 300 + card.slotIndex,
-                        text = tr(
-                            "💀 ${card.name} погибает от яда/огня!",
-                            "💀 ${card.localizedName()} falls to poison/burn!"
-                        ),
-                        isPlayerAction = isPlayerTeam
+                if (isWorldBossEnemy && card.slotIndex == bossSlot) {
+                    val remainingPoolAfter = ((stateSnap?.worldBossPoolRemainingHp ?: 0) - totalDotDamage).coerceAtLeast(0)
+                    if (remainingPoolAfter > 0) {
+                        card.isAlive = true
+                        card.currentHp = card.maxHp
+                        card.currentArmor = card.maxArmor
+                    } else {
+                        card.isAlive = false
+                    }
+                } else {
+                    card.isAlive = false
+                    logs.add(
+                        BattleActionLog(
+                            id = System.nanoTime() + 300 + card.slotIndex,
+                            text = tr(
+                                "💀 ${card.name} погибает от яда/огня!",
+                                "💀 ${card.localizedName()} falls to poison/burn!"
+                            ),
+                            isPlayerAction = isPlayerTeam
+                        )
                     )
-                )
+                }
             }
         }
 
-        return DotTickResult(texts, hitTargets, logs)
+        return DotTickResult(texts, hitTargets, logs, totalDotDamage)
     }
 
     internal fun decrementSkipTurnStatuses(card: BattleCard) {
@@ -698,10 +783,19 @@ class BattleViewModel : ViewModel() {
                     )
                 }
 
-                // Health tracking: Death status
+                // Health tracking: Death status (World Boss card remains on field while shared pool > 0)
                 if (target.currentHp <= 0) {
-                    target.isAlive = false
-                    killedTargets.add(target.localizedName())
+                    val projectedPool = if (state.isWorldBoss && !target.isPlayer) {
+                        (state.worldBossPoolRemainingHp - totalDamageDealt).coerceAtLeast(0)
+                    } else 0
+                    if (state.isWorldBoss && !target.isPlayer && target.slotIndex == state.worldBossBossSlot && projectedPool > 0) {
+                        target.isAlive = true
+                        target.currentHp = target.maxHp
+                        target.currentArmor = target.maxArmor
+                    } else {
+                        target.isAlive = false
+                        killedTargets.add(target.localizedName())
+                    }
                 } else if (attacker.heroId == "kadru" || attacker.attackPattern == AttackPattern.POISON_MELEE) {
                     target.poisonRounds = maxOf(target.poisonRounds, 1)
                     target.poisonAppliedRound = state.round
@@ -790,6 +884,7 @@ class BattleViewModel : ViewModel() {
         val bossQuotePair = if (isPlayerAttacker && !silentInstant) tryBuildBossMidBattleQuote(state) else null
         val logsWithBoss = if (bossQuotePair != null) updatedLogs + bossQuotePair.second else updatedLogs
 
+        val wbPoolDelta = if (state.isWorldBoss && isPlayerAttacker) totalDamageDealt else 0
         _battleState.update {
             it?.copy(
                 activeAttackAnimation = if (silentInstant) null else attackAnim,
@@ -801,7 +896,11 @@ class BattleViewModel : ViewModel() {
                 enemyTeamMana = newEnemyMana,
                 bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
                 bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
-                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
+                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null,
+                worldBossPoolRemainingHp = if (it.isWorldBoss && wbPoolDelta > 0) {
+                    (it.worldBossPoolRemainingHp - wbPoolDelta).coerceAtLeast(0)
+                } else it.worldBossPoolRemainingHp,
+                worldBossDamageDealtThisBattle = it.worldBossDamageDealtThisBattle + wbPoolDelta
             )
         }
 
@@ -871,8 +970,10 @@ class BattleViewModel : ViewModel() {
             )
         }
 
+        var worldBossSkillPoolDamage = 0
         fun dealDamageTo(target: BattleCard, damage: Int, isCrit: Boolean = false, poisonDmg: Int = 0, burnDmg: Int = 0): Int {
             var remaining = damage
+            var hpLostThisHit = 0
             if (target.currentArmor > 0) {
                 val blocked = target.currentArmor.coerceAtMost(remaining)
                 target.currentArmor -= blocked
@@ -889,6 +990,7 @@ class BattleViewModel : ViewModel() {
             }
             if (remaining > 0) {
                 target.currentHp = (target.currentHp - remaining).coerceAtLeast(0)
+                hpLostThisHit += remaining
                 newCombatTexts.add(
                     FloatingCombatText(
                         id = System.nanoTime() + 10 + target.slotIndex,
@@ -901,6 +1003,7 @@ class BattleViewModel : ViewModel() {
             }
             if (poisonDmg > 0) {
                 target.currentHp = (target.currentHp - poisonDmg).coerceAtLeast(0)
+                hpLostThisHit += poisonDmg
                 newCombatTexts.add(
                     FloatingCombatText(
                         id = System.nanoTime() + 20 + target.slotIndex,
@@ -913,6 +1016,7 @@ class BattleViewModel : ViewModel() {
             }
             if (burnDmg > 0) {
                 target.currentHp = (target.currentHp - burnDmg).coerceAtLeast(0)
+                hpLostThisHit += burnDmg
                 newCombatTexts.add(
                     FloatingCombatText(
                         id = System.nanoTime() + 30 + target.slotIndex,
@@ -923,7 +1027,21 @@ class BattleViewModel : ViewModel() {
                     )
                 )
             }
-            if (target.currentHp <= 0) target.isAlive = false
+            if (state.isWorldBoss && !target.isPlayer) {
+                worldBossSkillPoolDamage += hpLostThisHit
+            }
+            if (target.currentHp <= 0) {
+                val projectedPool = if (state.isWorldBoss && !target.isPlayer) {
+                    (state.worldBossPoolRemainingHp - worldBossSkillPoolDamage).coerceAtLeast(0)
+                } else 0
+                if (state.isWorldBoss && !target.isPlayer && target.slotIndex == state.worldBossBossSlot && projectedPool > 0) {
+                    target.isAlive = true
+                    target.currentHp = target.maxHp
+                    target.currentArmor = target.maxArmor
+                } else {
+                    target.isAlive = false
+                }
+            }
             return damage
         }
 
@@ -1446,6 +1564,7 @@ class BattleViewModel : ViewModel() {
         val bossQuotePair = if (isPlayerAttacker && !silentInstant) tryBuildBossMidBattleQuote(state) else null
         val logsWithBoss = if (bossQuotePair != null) updatedLogs + bossQuotePair.second else updatedLogs
 
+        val wbSkillDelta = if (state.isWorldBoss && isPlayerAttacker) worldBossSkillPoolDamage else 0
         _battleState.update {
             it?.copy(
                 activeAttackAnimation = if (silentInstant) null else skillAnim,
@@ -1458,7 +1577,11 @@ class BattleViewModel : ViewModel() {
                 playerSkillsUsedCount = updatedSkillsUsed,
                 bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
                 bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
-                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
+                hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null,
+                worldBossPoolRemainingHp = if (it.isWorldBoss && wbSkillDelta > 0) {
+                    (it.worldBossPoolRemainingHp - wbSkillDelta).coerceAtLeast(0)
+                } else it.worldBossPoolRemainingHp,
+                worldBossDamageDealtThisBattle = it.worldBossDamageDealtThisBattle + wbSkillDelta
             )
         }
 
@@ -1477,7 +1600,7 @@ class BattleViewModel : ViewModel() {
         if (state.phase == BattlePhase.VICTORY || state.phase == BattlePhase.DEFEAT) return
 
         val playerDead = state.playerCards.none { it.isAlive }
-        val enemyDead = state.enemyCards.none { it.isAlive }
+        val enemyDead = if (state.isWorldBoss) state.worldBossPoolRemainingHp <= 0 else state.enemyCards.none { it.isAlive }
 
         if (enemyDead) {
             enemyTurnJob?.cancel()
@@ -1578,6 +1701,7 @@ class BattleViewModel : ViewModel() {
             // Pre-turn Poison & Burn damage animations for enemy cards
             val enemyDotResult = processTeamDotEffects(initialState.enemyCards, initialState.round, isPlayerTeam = false)
             if (enemyDotResult.texts.isNotEmpty() || enemyDotResult.hitTargets.isNotEmpty()) {
+                val wbDotDelta = if (initialState.isWorldBoss) enemyDotResult.totalDamageDealt else 0
                 val bossQuotePair = tryBuildBossMidBattleQuote(initialState)
                 _battleState.update {
                     it?.copy(
@@ -1586,12 +1710,22 @@ class BattleViewModel : ViewModel() {
                         actionLogs = it.actionLogs + enemyDotResult.logs + (bossQuotePair?.second ?: emptyList()),
                         bossMidBattleQuote = bossQuotePair?.first?.firstOrNull() ?: it.bossMidBattleQuote,
                         bossMidBattleQuotes = bossQuotePair?.first ?: it.bossMidBattleQuotes,
-                        hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null
+                        hasTriggeredBossMidQuote = it.hasTriggeredBossMidQuote || bossQuotePair != null,
+                        worldBossPoolRemainingHp = if (it.isWorldBoss && wbDotDelta > 0) {
+                            (it.worldBossPoolRemainingHp - wbDotDelta).coerceAtLeast(0)
+                        } else it.worldBossPoolRemainingHp,
+                        worldBossDamageDealtThisBattle = it.worldBossDamageDealtThisBattle + wbDotDelta
                     )
                 }
                 delay((650 / (_battleState.value?.battleSpeed ?: 1f)).toLong())
                 _battleState.update { it?.copy(dotHitTargets = emptySet()) }
-                if (_battleState.value?.enemyCards?.none { it.isAlive } == true) {
+                val afterDotState = _battleState.value
+                val dotEndedEnemies = if (afterDotState?.isWorldBoss == true) {
+                    afterDotState.worldBossPoolRemainingHp <= 0
+                } else {
+                    afterDotState?.enemyCards?.none { it.isAlive } == true
+                }
+                if (dotEndedEnemies) {
                     checkBattleEndOrNextTurn()
                     return@launch
                 }
@@ -1681,8 +1815,14 @@ class BattleViewModel : ViewModel() {
         val state = _battleState.value ?: return
         if (state.isBattleOver() || state.phase != BattlePhase.PLAYER_TURN) return
 
+        // 0. Spawn fresh World Boss reinforcements for defeated non-boss companion slots on the next turn
+        if (state.isWorldBoss) {
+            spawnWorldBossReinforcementsIfNeeded()
+        }
+
         // 1. Play DOT damage animation & apply HP reduction BEFORE player can pick cards to move
-        val playerDotResult = processTeamDotEffects(state.playerCards, state.round, isPlayerTeam = true)
+        val preDotState = _battleState.value ?: return
+        val playerDotResult = processTeamDotEffects(preDotState.playerCards, preDotState.round, isPlayerTeam = true)
         if (playerDotResult.texts.isNotEmpty() || playerDotResult.hitTargets.isNotEmpty()) {
             _battleState.update {
                 it?.copy(

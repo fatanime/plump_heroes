@@ -22,6 +22,9 @@ import com.example.i18n.localizedEffectDescription
 import com.example.i18n.localizedName
 import com.example.model.Artifact
 import com.example.model.ArtifactSlot
+import com.example.model.effectiveArmorBonus
+import com.example.model.effectiveAtkBonus
+import com.example.model.effectiveHpBonus
 import com.example.ui.theme.*
 
 private fun cleanArtifactTitle(name: String): String {
@@ -59,11 +62,15 @@ fun cleanArtifactDescription(description: String): String {
 fun ArtifactItemView(
     artifact: Artifact,
     isSelected: Boolean = false,
+    equippedHeroName: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val rarityColor = getRarityColor(artifact.rarity)
+    val effAtk = artifact.effectiveAtkBonus()
+    val effArmor = artifact.effectiveArmorBonus()
+    val effHp = artifact.effectiveHpBonus()
 
     Card(
         modifier = modifier
@@ -102,11 +109,11 @@ fun ArtifactItemView(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Name column: strictly word-wrapped and taking up to 40% width
+            // Name column: strictly word-wrapped and never truncated
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.38f)
-                    .padding(end = 4.dp),
+                    .fillMaxWidth(0.42f)
+                    .padding(end = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
@@ -115,18 +122,42 @@ fun ArtifactItemView(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     softWrap = true,
+                    maxLines = 3,
                     lineHeight = 14.sp
                 )
-                Surface(
-                    shape = RoundedCornerShape(3.dp),
-                    color = rarityColor.copy(alpha = 0.2f)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = rarityColor.copy(alpha = 0.2f)
+                    ) {
+                        Text(
+                            text = artifact.rarity.localizedName(),
+                            fontSize = 8.5.sp,
+                            color = rarityColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                    if (artifact.enhanceLevel > 0) {
+                        Text(
+                            text = "(+${artifact.enhanceLevel})",
+                            fontSize = 10.sp,
+                            color = GameGoldLight,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                if (!equippedHeroName.isNullOrBlank()) {
                     Text(
-                        text = artifact.rarity.localizedName(),
-                        fontSize = 8.5.sp,
-                        color = rarityColor,
+                        text = equippedHeroName,
+                        fontSize = 9.sp,
+                        color = Color(0xFF81C784),
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        softWrap = true,
+                        maxLines = 2
                     )
                 }
             }
@@ -141,26 +172,26 @@ fun ArtifactItemView(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (artifact.atkBonus != 0) {
+                    if (effAtk != 0) {
                         Text(
-                            text = (if (artifact.atkBonus > 0) "+${artifact.atkBonus}" else "${artifact.atkBonus}") + " ⚔️",
-                            color = if (artifact.atkBonus > 0) StatAtkBlue else Color(0xFFFF8A80),
+                            text = (if (effAtk > 0) "+$effAtk" else "$effAtk") + " ⚔️",
+                            color = if (effAtk > 0) StatAtkBlue else Color(0xFFFF8A80),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    if (artifact.armorBonus != 0) {
+                    if (effArmor != 0) {
                         Text(
-                            text = (if (artifact.armorBonus > 0) "+${artifact.armorBonus}" else "${artifact.armorBonus}") + " 🛡️",
-                            color = if (artifact.armorBonus > 0) StatArmorSteel else Color(0xFFFF8A80),
+                            text = (if (effArmor > 0) "+$effArmor" else "$effArmor") + " 🛡️",
+                            color = if (effArmor > 0) StatArmorSteel else Color(0xFFFF8A80),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    if (artifact.hpBonus != 0) {
+                    if (effHp != 0) {
                         Text(
-                            text = (if (artifact.hpBonus > 0) "+${artifact.hpBonus}" else "${artifact.hpBonus}") + " ❤️",
-                            color = if (artifact.hpBonus > 0) StatHpRed else Color(0xFFFF8A80),
+                            text = (if (effHp > 0) "+$effHp" else "$effHp") + " ❤️",
+                            color = if (effHp > 0) StatHpRed else Color(0xFFFF8A80),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )

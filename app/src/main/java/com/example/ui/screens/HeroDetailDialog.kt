@@ -48,18 +48,25 @@ fun HeroDetailDialog(
     onUpgradeLevel: (String) -> Unit,
     onSelectSkill: (String, String) -> Unit,
     onEquipArtifact: (String, String) -> Unit,
-    onUnequipArtifact: (String, String) -> Unit
+    onUnequipArtifact: (String, String) -> Unit,
+    onSelectPortrait: ((heroId: String, portraitResName: String) -> Unit)? = null
 ) {
     val rarityColor = if (hero.isSecret) Color(0xFF4DD0E1) else getRarityColor(hero.rarity)
     val frameColor = com.example.ui.components.getCardFrameColor(hero.level)
     var selectedTab by remember { mutableStateOf(0) } // 0: Характеристики, 1: Артефакты, 2: Способности
     var choosingArtifactForSlot by remember { mutableStateOf<ArtifactSlot?>(null) }
     var showFullScreenPortrait by remember(hero.id) { mutableStateOf(false) }
-    val unlockedGalleryImages = remember(hero.id, hero.level, hero.imageRes) {
-        getUnlockedHeroGalleryImages(hero.id, hero.level, hero.imageRes)
+    val unlockedGalleryItems = remember(hero.id, hero.level, hero.imageRes) {
+        getUnlockedHeroGalleryItems(hero.id, hero.level, hero.imageRes)
     }
-    var galleryIndex by remember(hero.id, hero.level) {
-        mutableIntStateOf((unlockedGalleryImages.size - 1).coerceAtLeast(0))
+    val currentActivePortraitKey = hero.resolveImageName()
+    val currentActivePortraitIndex = remember(unlockedGalleryItems, currentActivePortraitKey) {
+        unlockedGalleryItems.indexOfFirst { it.first == currentActivePortraitKey }
+            .takeIf { it >= 0 }
+            ?: (unlockedGalleryItems.size - 1).coerceAtLeast(0)
+    }
+    var galleryIndex by remember(hero.id, hero.level, currentActivePortraitIndex) {
+        mutableIntStateOf(currentActivePortraitIndex)
     }
 
     val totalAtk = hero.calculateTotalAtk(allArtifacts)
@@ -144,45 +151,76 @@ fun HeroDetailDialog(
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Portrait Box (Long press opens full-screen portrait / gallery)
-                    Box(
-                        modifier = Modifier
-                            .width(115.dp)
-                            .height(170.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.5.dp, rarityColor, RoundedCornerShape(10.dp))
-                            .testTag("hero_detail_portrait")
-                            .combinedClickable(
-                                onClick = {},
-                                onLongClick = {
-                                    galleryIndex = (unlockedGalleryImages.size - 1).coerceAtLeast(0)
-                                    showFullScreenPortrait = true
-                                }
-                            )
+                    // Portrait Box (Tap or long press opens full-screen portrait / skin switcher)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        com.example.ui.components.HeroPortraitImage(
-                            imageRes = hero.imageRes,
-                            heroId = hero.id,
-                            heroName = hero.localizedName(),
-                            heroLevel = hero.level,
-                            contentDescription = hero.localizedName(),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp),
-                            color = Color(0xDD000000),
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                        Box(
+                            modifier = Modifier
+                                .width(115.dp)
+                                .height(160.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.5.dp, rarityColor, RoundedCornerShape(10.dp))
+                                .testTag("hero_detail_portrait")
+                                .combinedClickable(
+                                    onClick = {
+                                        galleryIndex = currentActivePortraitIndex
+                                        showFullScreenPortrait = true
+                                    },
+                                    onLongClick = {
+                                        galleryIndex = currentActivePortraitIndex
+                                        showFullScreenPortrait = true
+                                    }
+                                )
                         ) {
-                            Text(
-                                text = hero.heroType.localizedName(),
-                                color = GameGoldLight,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            com.example.ui.components.HeroPortraitImage(
+                                imageRes = hero.imageRes,
+                                heroId = hero.id,
+                                heroName = hero.localizedName(),
+                                heroLevel = hero.level,
+                                contentDescription = hero.localizedName(),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
+                            Surface(
+                                shape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp),
+                                color = Color(0xDD000000),
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            ) {
+                                Text(
+                                    text = hero.heroType.localizedName(),
+                                    color = GameGoldLight,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (unlockedGalleryItems.size > 1) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF281D3F),
+                                border = BorderStroke(1.dp, GameGold.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        galleryIndex = currentActivePortraitIndex
+                                        showFullScreenPortrait = true
+                                    }
+                                    .testTag("hero_change_skin_button")
+                            ) {
+                                Text(
+                                    text = tr("🎨 Облик (${unlockedGalleryItems.size})", "🎨 Look (${unlockedGalleryItems.size})"),
+                                    color = GameGoldLight,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
 
@@ -558,8 +596,10 @@ fun HeroDetailDialog(
         }
     }
 
-    if (showFullScreenPortrait && unlockedGalleryImages.isNotEmpty()) {
-        val safeIndex = galleryIndex.coerceIn(0, unlockedGalleryImages.lastIndex)
+    if (showFullScreenPortrait && unlockedGalleryItems.isNotEmpty()) {
+        val safeIndex = galleryIndex.coerceIn(0, unlockedGalleryItems.lastIndex)
+        val (viewedKey, viewedRes) = unlockedGalleryItems[safeIndex]
+        val isCurrentSavedLook = viewedKey == currentActivePortraitKey
         Dialog(
             onDismissRequest = { showFullScreenPortrait = false },
             properties = DialogProperties(
@@ -579,19 +619,19 @@ fun HeroDetailDialog(
             ) {
                 // Full adaptive pinch-zoomable portrait image (1.0x..2.0x) with top/bottom margins
                 ZoomableGalleryContainer(
-                    resetKey = unlockedGalleryImages[safeIndex],
+                    resetKey = viewedRes,
                     modifier = Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(top = 60.dp, bottom = 52.dp, start = 16.dp, end = 16.dp)
+                        .padding(top = 60.dp, bottom = 96.dp, start = 16.dp, end = 16.dp)
                 ) {
                     com.example.ui.components.HeroPortraitImage(
-                        imageRes = unlockedGalleryImages[safeIndex],
+                        imageRes = viewedRes,
                         heroId = hero.id,
                         heroName = hero.localizedName(),
                         heroLevel = hero.level,
-                        contentDescription = "${hero.localizedName()} (${safeIndex + 1}/${unlockedGalleryImages.size})",
+                        contentDescription = "${hero.localizedName()} (${safeIndex + 1}/${unlockedGalleryItems.size})",
                         contentScale = ContentScale.Fit,
                         alignment = Alignment.Center,
                         modifier = Modifier
@@ -625,9 +665,9 @@ fun HeroDetailDialog(
                 }
 
                 // Gallery arrows when multiple level-unlocked images exist (earlier images left, ascending order)
-                if (unlockedGalleryImages.size > 1) {
+                if (unlockedGalleryItems.size > 1) {
                     val canGoLeft = safeIndex > 0
-                    val canGoRight = safeIndex < unlockedGalleryImages.lastIndex
+                    val canGoRight = safeIndex < unlockedGalleryItems.lastIndex
 
                     Surface(
                         shape = CircleShape,
@@ -680,23 +720,62 @@ fun HeroDetailDialog(
                             )
                         }
                     }
+                }
 
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xCC181028),
-                        border = BorderStroke(1.dp, Color(0x66FFD54F)),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = 12.dp)
-                    ) {
-                        Text(
-                            text = "${safeIndex + 1} / ${unlockedGalleryImages.size}",
-                            color = GameGoldLight,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
+                // Bottom bar: Skin counter + Save Look button
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (unlockedGalleryItems.size > 1 && onSelectPortrait != null) {
+                        Button(
+                            onClick = {
+                                if (!isCurrentSavedLook) {
+                                    onSelectPortrait(hero.id, viewedKey)
+                                }
+                            },
+                            enabled = !isCurrentSavedLook,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = GameGold,
+                                contentColor = Color.Black,
+                                disabledContainerColor = Color(0xFF1E3A28),
+                                disabledContentColor = Color(0xFFA5D6A7)
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("save_hero_portrait_button")
+                        ) {
+                            Text(
+                                text = if (isCurrentSavedLook) {
+                                    tr("Выбран облик ✓", "Selected look ✓")
+                                } else {
+                                    tr("Сохранить облик", "Save Look")
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    if (unlockedGalleryItems.size > 1) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xCC181028),
+                            border = BorderStroke(1.dp, Color(0x66FFD54F))
+                        ) {
+                            Text(
+                                text = "${safeIndex + 1} / ${unlockedGalleryItems.size}",
+                                color = GameGoldLight,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -784,45 +863,57 @@ fun ArtifactsTabContent(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
 
-                            // Middle Column: Line 1 = Name, Line 2 = Stats, Description removed
+                            // Middle Column: Wrapped Name + optional (+N) level + Effective Stats
+                            val effAtk = artifact.effectiveAtkBonus()
+                            val effArmor = artifact.effectiveArmorBonus()
+                            val effHp = artifact.effectiveHpBonus()
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = cleanArtifactTitle(artifact.localizedName()),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isLevelLocked) Color(0xFFC0B5D3) else Color.White,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    softWrap = true,
+                                    maxLines = 3,
+                                    lineHeight = 14.5.sp
                                 )
+                                if (artifact.enhanceLevel > 0) {
+                                    Text(
+                                        text = "(+${artifact.enhanceLevel})",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = GameGoldLight
+                                    )
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (artifact.atkBonus != 0) {
+                                    if (effAtk != 0) {
                                         Text(
-                                            text = (if (artifact.atkBonus > 0) "+${artifact.atkBonus}" else "${artifact.atkBonus}") + " ⚔️",
-                                            color = if (artifact.atkBonus > 0) StatAtkBlue else Color(0xFFFF8A80),
+                                            text = (if (effAtk > 0) "+$effAtk" else "$effAtk") + " ⚔️",
+                                            color = if (effAtk > 0) StatAtkBlue else Color(0xFFFF8A80),
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    if (artifact.armorBonus != 0) {
+                                    if (effArmor != 0) {
                                         Text(
-                                            text = (if (artifact.armorBonus > 0) "+${artifact.armorBonus}" else "${artifact.armorBonus}") + " 🛡️",
-                                            color = if (artifact.armorBonus > 0) StatArmorSteel else Color(0xFFFF8A80),
+                                            text = (if (effArmor > 0) "+$effArmor" else "$effArmor") + " 🛡️",
+                                            color = if (effArmor > 0) StatArmorSteel else Color(0xFFFF8A80),
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    if (artifact.hpBonus != 0) {
+                                    if (effHp != 0) {
                                         Text(
-                                            text = (if (artifact.hpBonus > 0) "+${artifact.hpBonus}" else "${artifact.hpBonus}") + " ❤️",
-                                            color = if (artifact.hpBonus > 0) StatHpRed else Color(0xFFFF8A80),
+                                            text = (if (effHp > 0) "+$effHp" else "$effHp") + " ❤️",
+                                            color = if (effHp > 0) StatHpRed else Color(0xFFFF8A80),
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -946,38 +1037,50 @@ fun ArtifactsTabContent(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             if (equipped != null) {
+                                val effAtk = equipped.effectiveAtkBonus()
+                                val effArmor = equipped.effectiveArmorBonus()
+                                val effHp = equipped.effectiveHpBonus()
                                 Text(
                                     text = cleanArtifactTitle(equipped.localizedName()),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    softWrap = true,
+                                    maxLines = 3,
+                                    lineHeight = 14.5.sp
                                 )
+                                if (equipped.enhanceLevel > 0) {
+                                    Text(
+                                        text = "(+${equipped.enhanceLevel})",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = GameGoldLight
+                                    )
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (equipped.atkBonus != 0) {
+                                    if (effAtk != 0) {
                                         Text(
-                                            text = (if (equipped.atkBonus > 0) "+${equipped.atkBonus}" else "${equipped.atkBonus}") + " ⚔️",
-                                            color = if (equipped.atkBonus > 0) StatAtkBlue else Color(0xFFFF8A80),
+                                            text = (if (effAtk > 0) "+$effAtk" else "$effAtk") + " ⚔️",
+                                            color = if (effAtk > 0) StatAtkBlue else Color(0xFFFF8A80),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    if (equipped.armorBonus != 0) {
+                                    if (effArmor != 0) {
                                         Text(
-                                            text = (if (equipped.armorBonus > 0) "+${equipped.armorBonus}" else "${equipped.armorBonus}") + " 🛡️",
-                                            color = if (equipped.armorBonus > 0) StatArmorSteel else Color(0xFFFF8A80),
+                                            text = (if (effArmor > 0) "+$effArmor" else "$effArmor") + " 🛡️",
+                                            color = if (effArmor > 0) StatArmorSteel else Color(0xFFFF8A80),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    if (equipped.hpBonus != 0) {
+                                    if (effHp != 0) {
                                         Text(
-                                            text = (if (equipped.hpBonus > 0) "+${equipped.hpBonus}" else "${equipped.hpBonus}") + " ❤️",
-                                            color = if (equipped.hpBonus > 0) StatHpRed else Color(0xFFFF8A80),
+                                            text = (if (effHp > 0) "+$effHp" else "$effHp") + " ❤️",
+                                            color = if (effHp > 0) StatHpRed else Color(0xFFFF8A80),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )

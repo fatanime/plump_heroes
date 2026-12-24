@@ -77,6 +77,9 @@ enum class ArtifactSlot(val displayName: String) {
     RELIC("Реликвия")
 }
 
+const val ARTIFACT_MAX_ENHANCE_LEVEL = 10
+const val FORGE_HONING_MIN_PLAYER_LEVEL = 5
+
 data class Artifact(
     val id: String,
     val name: String,
@@ -87,8 +90,53 @@ data class Artifact(
     val hpBonus: Int,
     val effectDescription: String,
     val iconSymbol: String = "💎",
-    val setTag: String? = null
+    val setTag: String? = null,
+    val enhanceLevel: Int = 0
 )
+
+fun artifactSellPrice(artifact: Artifact): Int {
+    val seed = kotlin.math.abs(artifact.id.hashCode())
+    return when (artifact.rarity) {
+        CardRarity.BASIC -> 150 + (seed % 101)
+        CardRarity.SPECIAL -> 260 + (seed % 141)
+        CardRarity.RARE -> 500 + (seed % 251)
+        CardRarity.MYTHIC -> 800 + (seed % 201)
+    }
+}
+
+fun artifactHoningCost(artifact: Artifact): Int {
+    val lvl = artifact.enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL)
+    if (lvl >= ARTIFACT_MAX_ENHANCE_LEVEL) return 0
+    val baseSell = artifactSellPrice(artifact)
+    return (baseSell * (1.0 + 0.5 * lvl)).toInt().coerceAtLeast(baseSell + lvl)
+}
+
+fun Artifact.enhanceAtkPerLevel(): Int = when (slot) {
+    ArtifactSlot.WEAPON -> 1
+    ArtifactSlot.ARMOR -> 0
+    ArtifactSlot.RELIC -> 1
+}
+
+fun Artifact.enhanceArmorPerLevel(): Int = when (slot) {
+    ArtifactSlot.WEAPON -> 0
+    ArtifactSlot.ARMOR -> 1
+    ArtifactSlot.RELIC -> 1
+}
+
+fun Artifact.enhanceHpPerLevel(): Int = when (slot) {
+    ArtifactSlot.WEAPON -> 2
+    ArtifactSlot.ARMOR -> 3
+    ArtifactSlot.RELIC -> 2
+}
+
+fun Artifact.effectiveAtkBonus(): Int =
+    atkBonus + enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL) * enhanceAtkPerLevel()
+
+fun Artifact.effectiveArmorBonus(): Int =
+    armorBonus + enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL) * enhanceArmorPerLevel()
+
+fun Artifact.effectiveHpBonus(): Int =
+    hpBonus + enhanceLevel.coerceIn(0, ARTIFACT_MAX_ENHANCE_LEVEL) * enhanceHpPerLevel()
 
 fun maxHpBonusForRarity(rarity: CardRarity): Int = when (rarity) {
     CardRarity.MYTHIC -> 50
@@ -140,11 +188,12 @@ data class HeroCard(
     val isUnlocked: Boolean = true,
     val unlockPlayerLevel: Int = 1,
     val unlockCareerStageId: Int? = null,
-    val isSecret: Boolean = false
+    val isSecret: Boolean = false,
+    val selectedPortraitResName: String? = null
 ) {
     fun calculateTotalAtk(artifacts: List<Artifact>): Int {
         val equipped = artifacts.filter { it.id in equippedArtifactIds }
-        val artifactBonus = equipped.sumOf { it.atkBonus }
+        val artifactBonus = equipped.sumOf { it.effectiveAtkBonus() }
         val setBonus = computeArtifactSetBonus(equipped)?.bonusAtk ?: 0
         val perLevelRate = if (id == "mi_and_na") 0.12 * 1.15 else 0.12
         val levelMultiplier = 1.0 + (level - 1) * perLevelRate
@@ -153,7 +202,7 @@ data class HeroCard(
 
     fun calculateTotalArmor(artifacts: List<Artifact>): Int {
         val equipped = artifacts.filter { it.id in equippedArtifactIds }
-        val artifactBonus = equipped.sumOf { it.armorBonus }
+        val artifactBonus = equipped.sumOf { it.effectiveArmorBonus() }
         val setBonus = computeArtifactSetBonus(equipped)?.bonusArmor ?: 0
         val baseArmorCalculated = if (heroType == HeroType.MELEE) {
             val levelMultiplier = 1.0 + (level - 1) * 0.08
@@ -166,7 +215,7 @@ data class HeroCard(
 
     fun calculateTotalHp(artifacts: List<Artifact>): Int {
         val equipped = artifacts.filter { it.id in equippedArtifactIds }
-        val artifactBonus = equipped.sumOf { it.hpBonus }
+        val artifactBonus = equipped.sumOf { it.effectiveHpBonus() }
         val setBonus = computeArtifactSetBonus(equipped)?.bonusHp ?: 0
         val levelMultiplier = 1.0 + (level - 1) * 0.15
         return ((baseHp * levelMultiplier).toInt() + artifactBonus + setBonus).coerceAtLeast(5)
@@ -191,6 +240,10 @@ data class HeroCard(
         }
 
     fun resolveImageName(): String {
+        val preferred = selectedPortraitResName?.takeIf { it.isNotBlank() }
+        if (preferred != null && preferred in getUnlockedHeroPortraitKeys(id, level)) {
+            return preferred
+        }
         return resolveHeroImageNameForLevel(id, level, "hero_$id")
     }
 
@@ -600,28 +653,23 @@ fun resolveArenaPortraitTierByChapterHp(
     }
 }
 
-fun getUnlockedHeroGalleryItems(heroId: String, currentLevel: Int, currentImageRes: Int): List<Pair<String, Int>> {
+fun getUnlockedHeroPortraitKeys(heroId: String, currentLevel: Int): List<String> {
     val tierMinLevels = if (heroId == "kadru") listOf(1, 3, 5, 8, 10) else listOf(1, 3, 5, 8, 10, 12)
     val evolvingIds = setOf("berta", "olga", "brunhilde", "witch", "iva", "alisa", "mi_and_na", "vlasta", "evanda", "isolda", "demoness", "baker", "elios", "vasilisa", "kadru", "leya")
     if (heroId !in evolvingIds) {
-        return listOf("hero_$heroId" to currentImageRes)
+        return listOf("hero_$heroId")
     }
     val maxCap = if (heroId == "kadru") KADRU_MAX_LEVEL else MAX_HERO_LEVEL
-    val seen = LinkedHashMap<String, Int>()
-    tierMinLevels
+    return tierMinLevels
         .filter { it <= currentLevel.coerceIn(1, maxCap) }
-        .forEach { tierLevel ->
-            val key = resolveHeroImageNameForLevel(heroId, tierLevel, "hero_$heroId")
-            val resId = resolveHeroDrawableByName(key, currentImageRes)
-            if (key !in seen) {
-                seen[key] = resId
-            }
-        }
-    if (seen.isEmpty()) {
-        val fallbackKey = resolveHeroImageNameForLevel(heroId, currentLevel, "hero_$heroId")
-        seen[fallbackKey] = currentImageRes
-    }
-    return seen.entries.map { it.key to it.value }
+        .map { resolveHeroImageNameForLevel(heroId, it, "hero_$heroId") }
+        .distinct()
+        .ifEmpty { listOf(resolveHeroImageNameForLevel(heroId, currentLevel, "hero_$heroId")) }
+}
+
+fun getUnlockedHeroGalleryItems(heroId: String, currentLevel: Int, currentImageRes: Int): List<Pair<String, Int>> {
+    val keys = getUnlockedHeroPortraitKeys(heroId, currentLevel)
+    return keys.map { key -> key to resolveHeroDrawableByName(key, currentImageRes) }
 }
 
 fun getUnlockedHeroGalleryImages(heroId: String, currentLevel: Int, currentImageRes: Int): List<Int> {

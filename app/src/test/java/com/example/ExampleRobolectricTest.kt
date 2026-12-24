@@ -5397,8 +5397,8 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.7.2", raw.contains("\"versionName\": \"1.7.2\""))
-                assertTrue("version.json must target plump_heroes_1_7_2.apk", raw.contains("plump_heroes_1_7_2.apk"))
+                assertTrue("version.json must target 1.7.3", raw.contains("\"versionName\": \"1.7.3\""))
+                assertTrue("version.json must target plump_heroes_1_7_3.apk", raw.contains("plump_heroes_1_7_3.apk"))
                 assertTrue(
                     "version.json must include festive RU greeting",
                     raw.contains("С наступающим Новым годом и Рождеством!")
@@ -6485,5 +6485,255 @@ class ExampleRobolectricTest {
             prefs.edit().clear().commit()
         }
     }
+
+    @Test
+    fun `v1_7_3 forge honing, hero skin persistence, single-stage world boss, unlock notice, and update checker`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        try {
+            prefs.edit().clear().commit()
+            val repo = GameDataRepository(app)
+
+            // 1. Artifact honing cost: +0 -> +1 equals sell price, strictly increasing, capped at +10
+            val testArt = Artifact(
+                id = "hone_blade_1",
+                name = "Long Blade of the Crimson Horizon Guardian",
+                rarity = CardRarity.RARE,
+                slot = ArtifactSlot.WEAPON,
+                atkBonus = 4,
+                armorBonus = 1,
+                hpBonus = 10,
+                effectDescription = "Test blade",
+                enhanceLevel = 0
+            )
+            val sellPrice = artifactSellPrice(testArt)
+            assertEquals(sellPrice, artifactHoningCost(testArt))
+            var prevCost = sellPrice
+            for (lvl in 1 until ARTIFACT_MAX_ENHANCE_LEVEL) {
+                val nextCost = artifactHoningCost(testArt.copy(enhanceLevel = lvl))
+                assertTrue("Cost at +$lvl ($nextCost) must exceed previous ($prevCost)", nextCost > prevCost)
+                prevCost = nextCost
+            }
+            assertEquals(0, artifactHoningCost(testArt.copy(enhanceLevel = ARTIFACT_MAX_ENHANCE_LEVEL)))
+
+            // 2. Honing level-5 gate
+            repo.saveArtifacts(listOf(testArt))
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "Smith",
+                    level = 4,
+                    gold = 50000,
+                    isTutorialCompleted = true,
+                    isStoryRead = true
+                )
+            )
+            val vmLow = GameViewModel(app)
+            assertFalse("Honing locked below level 5", vmLow.enhanceArtifact(testArt.id))
+            assertEquals(0, vmLow.inventoryArtifacts.value.first { it.id == testArt.id }.enhanceLevel)
+
+            // 3. Honing succeeds at level 5, deducts sellPrice first, boosts effective stats, persists & tutorial saves
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "Smith",
+                    level = 5,
+                    gold = 50000,
+                    isTutorialCompleted = true,
+                    isStoryRead = true
+                )
+            )
+            val vm = GameViewModel(app)
+            assertFalse(vm.playerProfile.value.isForgeHoningTutorialCompleted)
+            vm.completeForgeHoningTutorial()
+            assertTrue(vm.playerProfile.value.isForgeHoningTutorialCompleted)
+
+            assertTrue(vm.enhanceArtifact(testArt.id))
+            assertEquals(50000 - sellPrice, vm.playerProfile.value.gold)
+            val enhanced = vm.inventoryArtifacts.value.first { it.id == testArt.id }
+            assertEquals(1, enhanced.enhanceLevel)
+            assertEquals(testArt.atkBonus + 1, enhanced.effectiveAtkBonus())
+            assertEquals(testArt.hpBonus + 2, enhanced.effectiveHpBonus())
+
+            // Hero total stats include effective enhanced bonus
+            val hero = vm.allHeroes.value.first { it.isUnlocked }
+            val heroWithGear = hero.copy(equippedArtifactIds = listOf(testArt.id))
+            val baseAtk = hero.calculateTotalAtk(emptyList())
+            assertEquals(baseAtk + enhanced.effectiveAtkBonus(), heroWithGear.calculateTotalAtk(listOf(enhanced)))
+
+            // Persistence across reload
+            val vmReloaded = GameViewModel(app)
+            assertTrue(vmReloaded.playerProfile.value.isForgeHoningTutorialCompleted)
+            assertEquals(1, vmReloaded.inventoryArtifacts.value.first { it.id == testArt.id }.enhanceLevel)
+
+            // 4. Hero skin selection & persistence across level up, reload, and export/import
+            val baseTargetHero = vmReloaded.allHeroes.value.first { it.isUnlocked }
+            val unlockedKeysLvl10 = getUnlockedHeroPortraitKeys(baseTargetHero.id, 10)
+            if (unlockedKeysLvl10.size > 1) {
+                val chosenKey = unlockedKeysLvl10.last()
+                assertFalse("Locked skin cannot be selected before unlocking", vmReloaded.selectHeroPortrait(baseTargetHero.id, chosenKey))
+                repo.saveHeroesState(
+                    vmReloaded.allHeroes.value.map {
+                        if (it.id == baseTargetHero.id) it.copy(level = 10) else it
+                    }
+                )
+                val vmLvl10 = GameViewModel(app)
+                assertTrue(vmLvl10.selectHeroPortrait(baseTargetHero.id, chosenKey))
+                assertEquals(chosenKey, vmLvl10.allHeroes.value.first { it.id == baseTargetHero.id }.selectedPortraitResName)
+                val exported = vmLvl10.exportSaveToJson()
+                prefs.edit().clear().commit()
+                val vmImported = GameViewModel(app)
+                assertTrue(vmImported.importSaveFromJson(exported))
+                assertEquals(chosenKey, vmImported.allHeroes.value.first { it.id == baseTargetHero.id }.selectedPortraitResName)
+            }
+
+            // 5. World Boss unlock condition: all Career stages stars > 0 (no 4-star requirement)
+            val chapters = repo.getCampaignChapters()
+            assertFalse(isWorldBossUnlocked(chapters))
+            val partial = chapters.mapIndexed { ci, ch ->
+                if (ci == 0) ch.copy(stages = ch.stages.map { it.copy(stars = 1) }) else ch
+            }
+            assertFalse(isWorldBossUnlocked(partial))
+            val allClearedOneStar = chapters.map { ch ->
+                ch.copy(stages = ch.stages.map { it.copy(stars = 1) })
+            }
+            assertTrue(isWorldBossUnlocked(allClearedOneStar))
+
+            // World Boss unlock notification dialog shows once for cleared career and persists dismissal
+            val clearedStars = allClearedOneStar.flatMap { it.stages }.associate { it.id to 1 }
+            repo.saveCampaignStars(clearedStars)
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "Champion",
+                    level = 10,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    isWorldBossUnlockNoticeShown = false
+                )
+            )
+            val vmWb = GameViewModel(app)
+            assertTrue("Unlock notice must show when Career cleared", vmWb.showWorldBossUnlockDialog.value)
+            vmWb.dismissWorldBossUnlockNotice()
+            assertFalse(vmWb.showWorldBossUnlockDialog.value)
+            assertTrue(vmWb.playerProfile.value.isWorldBossUnlockNoticeShown)
+            val vmWbAgain = GameViewModel(app)
+            assertFalse("Unlock notice must not repeat after dismissal", vmWbAgain.showWorldBossUnlockDialog.value)
+
+            // 6. World Boss lineup: permanent Boss + 3 fresh different companions + valid placement rules
+            val templates = vmWb.allHeroes.value
+            val bossId = resolveCurrentWeeklyWorldBoss().bossHeroId
+            val firstLineup = selectWorldBossLineup(bossId, templates, emptySet(), kotlin.random.Random(7))
+            assertEquals(4, firstLineup.size)
+            assertEquals(1, firstLineup.count { it.isBoss && it.hero.id == bossId })
+            firstLineup.forEach { slot ->
+                if (slot.slotIndex in 0..1) {
+                    assertTrue(
+                        "Front slot must be MELEE/HYBRID",
+                        slot.hero.heroType == HeroType.MELEE || slot.hero.heroType == HeroType.HYBRID
+                    )
+                } else {
+                    assertTrue(
+                        "Back slot must be RANGED/HYBRID",
+                        slot.hero.heroType == HeroType.RANGED || slot.hero.heroType == HeroType.HYBRID
+                    )
+                }
+            }
+            val firstCompanions = firstLineup.filterNot { it.isBoss }.map { it.hero.id }.toSet()
+            val secondLineup = selectWorldBossLineup(bossId, templates, firstCompanions, kotlin.random.Random(13))
+            assertEquals(1, secondLineup.count { it.isBoss && it.hero.id == bossId })
+            val secondCompanions = secondLineup.filterNot { it.isBoss }.map { it.hero.id }.toSet()
+            assertTrue(
+                "Second entry should rotate companions when enough heroes exist",
+                firstCompanions.intersect(secondCompanions).isEmpty()
+            )
+
+            // 7. Single-stage World Boss battle: no quotes, shared HP pool, Boss stays alive until pool hits 0
+            val bvm = BattleViewModel()
+            val bossSlot = firstLineup.first { it.isBoss }.slotIndex
+            fun makeBattleCard(hero: HeroCard, slot: Int, isPlayer: Boolean, hp: Int = 100, atk: Int = 10): BattleCard =
+                BattleCard(
+                    heroId = hero.id,
+                    name = hero.name,
+                    title = hero.title,
+                    heroType = hero.heroType,
+                    rarity = hero.rarity,
+                    element = hero.element,
+                    imageRes = hero.imageRes,
+                    slotIndex = slot,
+                    isPlayer = isPlayer,
+                    level = 5,
+                    maxHp = hp,
+                    currentHp = hp,
+                    maxArmor = 0,
+                    currentArmor = 0,
+                    atk = atk
+                )
+
+            val pCards = templates.take(4).mapIndexed { i, h ->
+                makeBattleCard(h, slot = i, isPlayer = true, hp = 200, atk = 50)
+            }
+            val eCards = firstLineup.map { a ->
+                makeBattleCard(a.hero, slot = a.slotIndex, isPlayer = false, hp = 100, atk = 10)
+            }
+            bvm.startBattle(
+                playerCards = pCards,
+                enemyCards = eCards,
+                enemyName = "Boss",
+                enemyTitle = "Title",
+                isArena = false,
+                rewardGold = 0,
+                rewardGems = 0,
+                rewardExp = 0,
+                isBoss = true,
+                isWorldBoss = true,
+                worldBossPoolMaxHp = 1200,
+                worldBossHeroId = bossId,
+                worldBossBossSlot = bossSlot,
+                worldBossAvgLevel = 5,
+                worldBossReinforcementProvider = { slot, _, _ ->
+                    val rep = pickWorldBossReplacementCompanion(slot, bossId, emptySet(), templates)
+                    makeBattleCard(rep, slot = slot, isPlayer = false, hp = 100, atk = 10)
+                },
+                onBattleEnd = { _, _ -> }
+            )
+            val wbState = bvm.battleState.value!!
+            assertNull("World Boss must not show start quote", wbState.battleStartQuote)
+            assertNull("World Boss must not show boss quote", wbState.bossMidBattleQuote)
+            assertEquals(1200, wbState.worldBossPoolRemainingHp)
+            assertFalse(wbState.isBattleOver())
+            assertTrue(wbState.copy(worldBossPoolRemainingHp = 0).isBattleOver())
+
+            // 8. AppUpdateChecker triggers popup for 1.7.2 (42) -> 1.7.3 (43) and strips UTF-8 BOM
+            val bomJson = "\uFEFF" + """
+                {
+                  "versionCode": 43,
+                  "versionName": "1.7.3",
+                  "apkUrl": "https://raw.githubusercontent.com/fatanime/plump_heroes/main/apk-distribution/plump_heroes_1_7_3.apk",
+                  "changelogRu": "Тест",
+                  "changelogEn": "Test"
+                }
+            """.trimIndent()
+            val parsed = com.example.network.AppUpdateChecker.parseRemoteVersionJson(bomJson)
+            assertNotNull(parsed)
+            assertTrue(
+                com.example.network.AppUpdateChecker.shouldNotifyUpdate(
+                    remote = parsed!!,
+                    installedVersionCode = 42,
+                    skippedVersionCode = 42,
+                    ignoreSkipped = false
+                )
+            )
+            assertFalse(
+                com.example.network.AppUpdateChecker.shouldNotifyUpdate(
+                    remote = parsed,
+                    installedVersionCode = 43,
+                    skippedVersionCode = 0,
+                    ignoreSkipped = false
+                )
+            )
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
 }
+
+
 

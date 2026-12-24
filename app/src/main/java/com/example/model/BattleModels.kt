@@ -149,11 +149,17 @@ data class BattleState(
     val bossMidBattleQuotes: List<HeroBattleQuote> = emptyList(),
     val hasTriggeredBossMidQuote: Boolean = false,
     val isWorldBoss: Boolean = false,
-    val worldBossWeekKey: String? = null
+    val worldBossWeekKey: String? = null,
+    val worldBossPoolMaxHp: Int = 0,
+    val worldBossPoolRemainingHp: Int = 0,
+    val worldBossHeroId: String? = null,
+    val worldBossBossSlot: Int = 0,
+    val worldBossAvgLevel: Int = 1,
+    val worldBossDamageDealtThisBattle: Int = 0
 ) {
     fun isBattleOver(): Boolean {
         val playerAllDead = playerCards.none { it.isAlive }
-        val enemyAllDead = enemyCards.none { it.isAlive }
+        val enemyAllDead = if (isWorldBoss) worldBossPoolRemainingHp <= 0 else enemyCards.none { it.isAlive }
         return playerAllDead || enemyAllDead
     }
 }
