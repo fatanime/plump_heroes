@@ -876,6 +876,26 @@ fun ArtifactsTabContent(
                 fontWeight = FontWeight.Bold
             )
 
+            val activeSetBonus = remember(equippedArtifacts) { computeArtifactSetBonus(equippedArtifacts) }
+            if (activeSetBonus != null) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF312418),
+                    border = BorderStroke(1.2.dp, GameGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hero_artifact_set_bonus_badge")
+                ) {
+                    Text(
+                        text = "✨ " + formatArtifactSetBonusLabel(activeSetBonus),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GameGoldLight,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
             ArtifactSlot.values().forEach { slot ->
                 val equipped = equippedArtifacts.firstOrNull { it.slot == slot }
 

@@ -92,6 +92,7 @@ fun MainScreen(viewModel: GameViewModel) {
     var showBonusStageImage by remember { mutableStateOf(false) }
     var showDailyQuestsDialog by remember { mutableStateOf(false) }
     var showCurrencyExchangeDialog by remember { mutableStateOf(false) }
+    var showWorldBossDialog by remember { mutableStateOf(false) }
     var autoBattleStagePrompt by remember { mutableStateOf<CampaignStage?>(null) }
     var autoBattleCooldownRemainingMs by remember { mutableLongStateOf(0L) }
 
@@ -127,6 +128,7 @@ fun MainScreen(viewModel: GameViewModel) {
         when {
             availableAppUpdate != null -> viewModel.dismissAvailableAppUpdate()
             showBonusStageImage -> showBonusStageImage = false
+            showWorldBossDialog -> showWorldBossDialog = false
             showCurrencyExchangeDialog -> showCurrencyExchangeDialog = false
             autoBattleStagePrompt != null -> autoBattleStagePrompt = null
             levelUpRewardPopup != null -> viewModel.dismissLevelUpRewardPopup()
@@ -735,6 +737,9 @@ fun MainScreen(viewModel: GameViewModel) {
                     heroes = allHeroes,
                     activeDeckHeroIds = playerProfile.activeDeckHeroIds,
                     artifacts = inventoryArtifacts,
+                    deckPresets = playerProfile.deckPresets,
+                    onSaveDeckPreset = { key -> viewModel.saveDeckPreset(key) },
+                    onLoadDeckPreset = { key -> viewModel.loadDeckPreset(key) },
                     onSelectHeroForDetails = { hero -> viewModel.inspectHero(hero) },
                     onAssignHeroToSlot = { slot, heroId -> viewModel.assignHeroToDeckSlot(slot, heroId) },
                     onShowLockedMessage = { msg -> viewModel.showLockedHeroMessage(msg) },
@@ -755,6 +760,7 @@ fun MainScreen(viewModel: GameViewModel) {
                             chapters = campaignChapters,
                             playerLevel = playerProfile.level,
                             selectedChapterId = selectedCampaignChapterId,
+                            foundAmulets = playerProfile.foundAmulets,
                             onSelectChapter = { chapterId -> viewModel.selectCampaignChapter(chapterId) },
                             onStartBattle = { stage ->
                                 if (!viewModel.isDeckValid()) {
@@ -766,6 +772,7 @@ fun MainScreen(viewModel: GameViewModel) {
                                     viewModel.launchCampaignStageWithStory(stage)
                                 }
                             },
+                            onOpenWorldBoss = { showWorldBossDialog = true },
                             onBackToHub = { activeHubSection = null }
                         )
                         HubBattleSection.ARENA -> ArenaScreen(
@@ -861,6 +868,7 @@ fun MainScreen(viewModel: GameViewModel) {
                                     activeHubSection = HubBattleSection.TOWER
                                 }
                             },
+                            onOpenWorldBoss = { showWorldBossDialog = true },
                             onFixDeck = { selectedNavTab = 0 }
                         )
                     }
@@ -875,8 +883,26 @@ fun MainScreen(viewModel: GameViewModel) {
                     heroes = allHeroes,
                     chapters = campaignChapters,
                     isCampaign100Percent = isCampaign100Percent,
+                    artifacts = inventoryArtifacts,
                     onOpenBonusGallery = { showBonusStageImage = true },
-                    onOpenStoryArchive = { isStoryArchiveOpen = true }
+                    onOpenStoryArchive = { isStoryArchiveOpen = true },
+                    onClaimAchievement = { id -> viewModel.claimAchievementReward(id) }
+                )
+            }
+
+            if (showWorldBossDialog) {
+                com.example.ui.components.WorldBossDialog(
+                    profile = playerProfile,
+                    onStartBattle = {
+                        if (!viewModel.isDeckValid()) {
+                            showWorldBossDialog = false
+                            showDeckInvalidDialog = true
+                        } else if (viewModel.startWorldBossBattle()) {
+                            showWorldBossDialog = false
+                        }
+                    },
+                    onClaimMilestone = { threshold -> viewModel.claimWorldBossMilestone(threshold) },
+                    onDismiss = { showWorldBossDialog = false }
                 )
             }
 

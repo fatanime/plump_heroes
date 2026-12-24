@@ -47,6 +47,7 @@ fun BattleHubScreen(
     onOpenArena: () -> Unit,
     onOpenColiseum: () -> Unit,
     onOpenTower: () -> Unit,
+    onOpenWorldBoss: () -> Unit = {},
     onFixDeck: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -156,6 +157,25 @@ fun BattleHubScreen(
         towerRemainingAttempts <= 0 -> tr("Попытки: 0/$TOWER_DAILY_ATTEMPT_LIMIT • ⏳ ${formatHms(towerResetMs)}", "Attempts: 0/$TOWER_DAILY_ATTEMPT_LIMIT • ⏳ ${formatHms(towerResetMs)}")
         else -> "${tr(towerRule.shortBadgeRu, towerRule.shortBadgeEn)} • ${formatHms(towerResetMs)}"
     }
+
+    // Weekly World Boss live stats
+    val worldBoss = remember(currentTime) { resolveCurrentWeeklyWorldBoss(currentTime) }
+    val worldBossUnlocked = profile.level >= WORLD_BOSS_MIN_PLAYER_LEVEL
+    val worldBossDmg = remember(profile.worldBossWeekKey, profile.worldBossTotalDamage, currentTime) {
+        computeWorldBossTotalDamageThisWeek(profile, currentTime)
+    }
+    val worldBossRemaining = remember(
+        profile.worldBossAttemptsDate,
+        profile.worldBossAttemptsUsedToday,
+        profile.maxSeenTimestamp,
+        currentTime
+    ) { computeWorldBossRemainingAttemptsToday(profile, currentTime) }
+    val worldBossHasClaimable = remember(
+        profile.worldBossWeekKey,
+        profile.worldBossTotalDamage,
+        profile.worldBossClaimedMilestones,
+        currentTime
+    ) { hasClaimableWorldBossMilestones(profile, currentTime) }
 
     Column(
         modifier = modifier
@@ -311,6 +331,123 @@ fun BattleHubScreen(
                     .weight(1f)
                     .testTag("hub_card_tower")
             )
+        }
+
+        // Weekly World Boss Wide Banner Card
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 104.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenWorldBoss)
+                .testTag("hub_card_world_boss"),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(
+                width = if (worldBossHasClaimable) 2.dp else 1.5.dp,
+                color = if (worldBossHasClaimable) GameGold else Color(0xFFFF7043).copy(alpha = 0.85f)
+            ),
+            colors = CardDefaults.cardColors(containerColor = GameCardBg)
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().height(112.dp)) {
+                Image(
+                    painter = painterResource(id = worldBoss.backgroundRes),
+                    contentDescription = tr(worldBoss.nameRu, worldBoss.nameEn),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color(0xEE14091F),
+                                    Color(0xCC240B1A),
+                                    Color(0x6614091F)
+                                )
+                            )
+                        )
+                )
+                Image(
+                    painter = painterResource(
+                        id = resolveHeroImageForEnemyTier(worldBoss.bossHeroId, ENEMY_PORTRAIT_TIER_3, R.drawable.app_logo)
+                    ),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.BottomEnd,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 6.dp)
+                        .size(106.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 90.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xDD5B1726),
+                                border = BorderStroke(1.dp, Color(0xFFFF7043))
+                            ) {
+                                Text(
+                                    text = if (!worldBossUnlocked) {
+                                        tr("🔒 Ур. $WORLD_BOSS_MIN_PLAYER_LEVEL", "🔒 Lv. $WORLD_BOSS_MIN_PLAYER_LEVEL")
+                                    } else {
+                                        tr("🔥 БОСС • $worldBossRemaining/$WORLD_BOSS_DAILY_ATTEMPTS", "🔥 BOSS • $worldBossRemaining/$WORLD_BOSS_DAILY_ATTEMPTS")
+                                    },
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFFFCCBC),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (worldBossHasClaimable) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = GameGold
+                                ) {
+                                    Text(
+                                        text = tr("Награда!", "Reward!"),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.Black,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = tr(worldBoss.nameRu, worldBoss.nameEn),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = tr(
+                                "Урон за неделю: $worldBossDmg / ${worldBoss.maxPoolHp}",
+                                "Weekly dmg: $worldBossDmg / ${worldBoss.maxPoolHp}"
+                            ),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GameGoldLight,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))

@@ -1963,10 +1963,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             hero ?: _allHeroes.value.firstOrNull { it.isUnlocked } ?: _allHeroes.value[index.coerceIn(0, _allHeroes.value.lastIndex)]
         }
 
+        val squadSynergies = computeSquadElementSynergies(playerDeckHeroes)
         val playerBattleCards = playerDeckHeroes.mapIndexed { slotIndex, hero ->
-            val totalAtk = hero.calculateTotalAtk(_inventoryArtifacts.value)
-            val totalArmor = hero.calculateTotalArmor(_inventoryArtifacts.value)
-            val totalHp = hero.calculateTotalHp(_inventoryArtifacts.value)
+            val baseAtkVal = hero.calculateTotalAtk(_inventoryArtifacts.value)
+            val baseArmorVal = hero.calculateTotalArmor(_inventoryArtifacts.value)
+            val baseHpVal = hero.calculateTotalHp(_inventoryArtifacts.value)
+            val (totalAtk, totalArmor, totalHp) = applyElementSynergiesToStats(
+                baseAtkVal, baseArmorVal, baseHpVal, squadSynergies
+            )
             BattleCard(
                 heroId = hero.id,
                 name = hero.name,
@@ -2274,10 +2278,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             hero ?: _allHeroes.value.firstOrNull { it.isUnlocked } ?: _allHeroes.value[index.coerceIn(0, _allHeroes.value.lastIndex)]
         }
 
+        val arenaSynergies = computeSquadElementSynergies(playerDeckHeroes)
         val playerBattleCards = playerDeckHeroes.mapIndexed { slotIndex, hero ->
-            val totalAtk = hero.calculateTotalAtk(_inventoryArtifacts.value)
-            val totalArmor = hero.calculateTotalArmor(_inventoryArtifacts.value)
-            val totalHp = hero.calculateTotalHp(_inventoryArtifacts.value)
+            val baseAtkVal = hero.calculateTotalAtk(_inventoryArtifacts.value)
+            val baseArmorVal = hero.calculateTotalArmor(_inventoryArtifacts.value)
+            val baseHpVal = hero.calculateTotalHp(_inventoryArtifacts.value)
+            val (totalAtk, totalArmor, totalHp) = applyElementSynergiesToStats(
+                baseAtkVal, baseArmorVal, baseHpVal, arenaSynergies
+            )
             BattleCard(
                 heroId = hero.id,
                 name = hero.name,
@@ -2378,6 +2386,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun handleBattleFinished(isVictory: Boolean, state: BattleState) {
+        if (state.isWorldBoss) {
+            handleWorldBossBattleFinished(isVictory, state)
+            return
+        }
         if (state.isColiseum) {
             handleColiseumBattleFinished(isVictory, state)
             return
@@ -4040,5 +4052,273 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             isBoss = floorPreview.isBoss,
             onBattleEnd = { isVictory, state -> handleBattleFinished(isVictory, state) }
         )
+    }
+
+    // ----------------------------------------------------
+    // SQUAD PRESETS (1, 2, 3)
+    // ----------------------------------------------------
+    fun saveDeckPreset(presetKey: String) {
+        val currentDeck = _playerProfile.value.activeDeckHeroIds
+        _playerProfile.update { p ->
+            p.copy(deckPresets = p.deckPresets + (presetKey to currentDeck))
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+        postDropMessage(
+            tr(
+                "Отряд сохранён в пресет #$presetKey!",
+                "Squad saved to preset #$presetKey!"
+            )
+        )
+        triggerHaptic(false)
+    }
+
+    fun loadDeckPreset(presetKey: String): Boolean {
+        val saved = _playerProfile.value.deckPresets[presetKey] ?: run {
+            postDropMessage(
+                tr(
+                    "Пресет #$presetKey пуст — нажмите 💾, чтобы сохранить текущий отряд.",
+                    "Preset #$presetKey is empty — tap 💾 to save your current squad."
+                )
+            )
+            return false
+        }
+        val unlockedIds = _allHeroes.value.filter { it.isUnlocked }.map { it.id }.toSet()
+        val sanitized = List(4) { idx ->
+            val id = saved.getOrNull(idx)
+            if (id != null && id in unlockedIds) id else null
+        }
+        if (sanitized.all { it == null }) return false
+        _playerProfile.update { p -> p.copy(activeDeckHeroIds = sanitized) }
+        repository.savePlayerProfile(_playerProfile.value)
+        postDropMessage(
+            tr(
+                "Загружен пресет отряда #$presetKey!",
+                "Loaded squad preset #$presetKey!"
+            )
+        )
+        triggerHaptic(false)
+        return true
+    }
+
+    // ----------------------------------------------------
+    // WEEKLY WORLD BOSS
+    // ----------------------------------------------------
+    fun startWorldBossBattle(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val profile = _playerProfile.value
+        if (profile.level < WORLD_BOSS_MIN_PLAYER_LEVEL) {
+            postDropMessage(
+                tr(
+                    "Мировой Босс открывается с $WORLD_BOSS_MIN_PLAYER_LEVEL уровня!",
+                    "World Boss unlocks at Lv. $WORLD_BOSS_MIN_PLAYER_LEVEL!"
+                )
+            )
+            return false
+        }
+        val remaining = computeWorldBossRemainingAttemptsToday(profile, nowMs)
+        if (remaining <= 0) {
+            postDropMessage(
+                tr(
+                    "Попытки на Мирового Босса на сегодня исчерпаны.",
+                    "No World Boss attempts remaining today."
+                )
+            )
+            return false
+        }
+        if (!isDeckValid()) return false
+
+        val bossConfig = resolveCurrentWeeklyWorldBoss(nowMs)
+        val todayStr = formatColiseumCalendarDate(nowMs)
+        _playerProfile.update { p ->
+            val sameDay = p.worldBossAttemptsDate == todayStr
+            val sameWeek = p.worldBossWeekKey == bossConfig.weekKey
+            p.copy(
+                worldBossWeekKey = bossConfig.weekKey,
+                worldBossTotalDamage = if (sameWeek) p.worldBossTotalDamage else 0,
+                worldBossClaimedMilestones = if (sameWeek) p.worldBossClaimedMilestones else emptySet(),
+                worldBossAttemptsDate = todayStr,
+                worldBossAttemptsUsedToday = (if (sameDay) p.worldBossAttemptsUsedToday else 0) + 1,
+                maxSeenTimestamp = maxOf(p.maxSeenTimestamp, nowMs)
+            )
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+
+        val playerDeckHeroes = _playerProfile.value.activeDeckHeroIds.mapIndexed { idx, id ->
+            val hero = id?.let { hId -> _allHeroes.value.firstOrNull { it.id == hId } }
+            hero ?: _allHeroes.value.firstOrNull { it.isUnlocked } ?: _allHeroes.value[idx.coerceIn(0, _allHeroes.value.lastIndex)]
+        }
+        val synergies = computeSquadElementSynergies(playerDeckHeroes)
+        val playerBattleCards = playerDeckHeroes.mapIndexed { slotIndex, hero ->
+            val (totalAtk, totalArmor, totalHp) = applyElementSynergiesToStats(
+                hero.calculateTotalAtk(_inventoryArtifacts.value),
+                hero.calculateTotalArmor(_inventoryArtifacts.value),
+                hero.calculateTotalHp(_inventoryArtifacts.value),
+                synergies
+            )
+            BattleCard(
+                heroId = hero.id,
+                name = hero.name,
+                title = hero.title,
+                heroType = hero.heroType,
+                rarity = hero.rarity,
+                element = hero.element,
+                imageRes = hero.imageRes,
+                slotIndex = slotIndex,
+                isPlayer = true,
+                level = hero.level,
+                maxHp = totalHp,
+                currentHp = totalHp,
+                maxArmor = totalArmor,
+                currentArmor = totalArmor,
+                atk = totalAtk,
+                attackPattern = hero.attackPattern,
+                skill = if (hero.level >= 3) hero.activeSkill else null
+            )
+        }
+
+        val baseTemplates = repository.getInitialHeroCards()
+        val avgPlayerLevel = playerDeckHeroes.map { it.level }.average().toInt().coerceIn(3, MAX_HERO_LEVEL)
+        val enemyIds = listOf(bossConfig.bossHeroId) + bossConfig.supportHeroIds
+        val enemyBattleCards = enemyIds.take(4).mapIndexed { slotIndex, heroId ->
+            val baseHero = baseTemplates.firstOrNull { it.id == heroId } ?: baseTemplates.first()
+            val isMainBoss = slotIndex == 0
+            val enemyLevel = (avgPlayerLevel + if (isMainBoss) 2 else 0).coerceIn(3, MAX_HERO_LEVEL)
+            val mult = 1.0 + (enemyLevel - 1) * 0.16
+            val hp = (baseHero.baseHp * mult * if (isMainBoss) 2.2 else 1.25).toInt().coerceAtLeast(120)
+            val armor = if (baseHero.heroType == HeroType.MELEE) (baseHero.baseArmor * mult).toInt() else 0
+            val atk = (baseHero.baseAtk * mult * if (isMainBoss) 1.2 else 0.95).toInt().coerceAtLeast(8)
+            val unlockedSkills = baseHero.copy(level = enemyLevel).getUnlockedSkills()
+            BattleCard(
+                heroId = "worldboss_${bossConfig.weekKey}_$slotIndex",
+                name = if (isMainBoss) tr(bossConfig.nameRu, bossConfig.nameEn) else baseHero.localizedName(),
+                title = tr("Ур. $enemyLevel", "Lv. $enemyLevel"),
+                heroType = baseHero.heroType,
+                rarity = baseHero.rarity,
+                element = baseHero.element,
+                imageRes = resolveHeroImageForEnemyTier(baseHero.id, ENEMY_PORTRAIT_TIER_3, baseHero.imageRes),
+                slotIndex = slotIndex,
+                isPlayer = false,
+                level = enemyLevel,
+                maxHp = hp,
+                currentHp = hp,
+                maxArmor = armor,
+                currentArmor = armor,
+                atk = atk,
+                attackPattern = baseHero.attackPattern,
+                skill = unlockedSkills.lastOrNull() ?: baseHero.activeSkill,
+                availableSkills = unlockedSkills,
+                portraitHeroId = baseHero.id
+            )
+        }
+
+        battleViewModel.startBattle(
+            playerCards = playerBattleCards,
+            enemyCards = enemyBattleCards,
+            enemyName = tr(bossConfig.nameRu, bossConfig.nameEn),
+            enemyTitle = tr(bossConfig.titleRu, bossConfig.titleEn),
+            isArena = false,
+            rewardGold = 300,
+            rewardGems = 15,
+            rewardExp = 120,
+            campaignChapter = 4,
+            battleBgRes = bossConfig.backgroundRes,
+            isBoss = true,
+            isWorldBoss = true,
+            worldBossWeekKey = bossConfig.weekKey,
+            onBattleEnd = { isVictory, endState -> handleBattleFinished(isVictory, endState) }
+        )
+        return true
+    }
+
+    private fun handleWorldBossBattleFinished(isVictory: Boolean, state: BattleState) {
+        val dmgDealt = state.enemyCards.sumOf { (it.maxHp - it.currentHp.coerceAtLeast(0)).coerceAtLeast(0) }
+            .coerceAtLeast(if (isVictory) 500 else 100)
+        val weekKey = state.worldBossWeekKey ?: computeCurrentWorldBossWeekKey()
+        _playerProfile.update { p ->
+            val sameWeek = p.worldBossWeekKey == weekKey
+            val prevDmg = if (sameWeek) p.worldBossTotalDamage else 0
+            val prevClaimed = if (sameWeek) p.worldBossClaimedMilestones else emptySet()
+            p.copy(
+                worldBossWeekKey = weekKey,
+                worldBossTotalDamage = prevDmg + dmgDealt,
+                worldBossClaimedMilestones = prevClaimed,
+                battlesWon = if (isVictory) p.battlesWon + 1 else p.battlesWon,
+                battlesLost = if (isVictory) p.battlesLost else p.battlesLost + 1,
+                gold = p.gold + if (isVictory) state.rewardGold else (state.rewardGold / 2),
+                gems = p.gems + if (isVictory) state.rewardGems else 0
+            )
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+        postDropMessage(
+            tr(
+                "🔥 Мировому Боссу нанесено $dmgDealt урона! Всего за неделю: ${_playerProfile.value.worldBossTotalDamage}.",
+                "🔥 Dealt $dmgDealt damage to the World Boss! Weekly total: ${_playerProfile.value.worldBossTotalDamage}."
+            )
+        )
+        triggerHaptic(isVictory)
+    }
+
+    fun claimWorldBossMilestone(threshold: Int, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val milestone = WORLD_BOSS_MILESTONES.firstOrNull { it.damageThreshold == threshold } ?: return false
+        val profile = _playerProfile.value
+        val weekKey = computeCurrentWorldBossWeekKey(nowMs)
+        val totalDmg = computeWorldBossTotalDamageThisWeek(profile, nowMs)
+        val claimed = computeWorldBossClaimedMilestonesThisWeek(profile, nowMs)
+        if (totalDmg < threshold || threshold in claimed) return false
+
+        val eligibleHeroes = _allHeroes.value.filter { (!it.isSecret || it.isUnlocked) && it.level < it.maxUpgradeLevel() }
+        val rewardedHero = selectChestShardHero(eligibleHeroes, CardRarity.RARE) ?: eligibleHeroes.randomOrNull()
+        if (rewardedHero != null) {
+            _allHeroes.update { list ->
+                list.map { if (it.id == rewardedHero.id) it.copy(shards = it.shards + milestone.rewardShards) else it }
+            }
+            repository.saveHeroesState(_allHeroes.value)
+        }
+        _playerProfile.update { p ->
+            p.copy(
+                worldBossWeekKey = weekKey,
+                worldBossClaimedMilestones = claimed + threshold,
+                gold = p.gold + milestone.rewardGold,
+                gems = p.gems + milestone.rewardGems
+            )
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+        val shardMsg = rewardedHero?.let { " + ${milestone.rewardShards} 🧩 (${it.localizedName()})" } ?: ""
+        postDropMessage(
+            tr(
+                "Награда за $threshold урона: +${milestone.rewardGold}💰 +${milestone.rewardGems}💎$shardMsg",
+                "Reward for $threshold dmg: +${milestone.rewardGold}💰 +${milestone.rewardGems}💎$shardMsg"
+            )
+        )
+        triggerHaptic(true)
+        return true
+    }
+
+    // ----------------------------------------------------
+    // ACHIEVEMENTS
+    // ----------------------------------------------------
+    fun claimAchievementReward(achievementId: String): Boolean {
+        val state = computeAchievementStates(
+            profile = _playerProfile.value,
+            heroes = _allHeroes.value,
+            artifacts = _inventoryArtifacts.value
+        ).firstOrNull { it.def.id == achievementId } ?: return false
+        if (!state.isClaimable) return false
+
+        _playerProfile.update { p ->
+            p.copy(
+                claimedAchievementIds = p.claimedAchievementIds + achievementId,
+                gold = p.gold + state.def.rewardGold,
+                gems = p.gems + state.def.rewardGems
+            )
+        }
+        repository.savePlayerProfile(_playerProfile.value)
+        postDropMessage(
+            tr(
+                "🏅 Достижение «${state.def.titleRu}»: +${state.def.rewardGold}💰 +${state.def.rewardGems}💎!",
+                "🏅 Achievement \"${state.def.titleEn}\": +${state.def.rewardGold}💰 +${state.def.rewardGems}💎!"
+            )
+        )
+        triggerHaptic(true)
+        return true
     }
 }

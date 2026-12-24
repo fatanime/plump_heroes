@@ -270,11 +270,13 @@ fun StoryDialogueOverlay(
                 StorySpeakerPortraitSlot(
                     line = leftLine,
                     isActive = currentLine?.side == SpeakerSide.LEFT,
+                    isBoss = leftLine?.isBossSpeaker == true,
                     size = portraitSize
                 )
                 StorySpeakerPortraitSlot(
                     line = rightLine,
                     isActive = currentLine?.side == SpeakerSide.RIGHT,
+                    isBoss = rightLine?.isBossSpeaker == true,
                     size = portraitSize
                 )
             }
@@ -395,6 +397,7 @@ fun StoryDialogueOverlay(
 private fun StorySpeakerPortraitSlot(
     line: StoryLine?,
     isActive: Boolean,
+    isBoss: Boolean = false,
     size: androidx.compose.ui.unit.Dp
 ) {
     if (line == null) {
@@ -402,23 +405,42 @@ private fun StorySpeakerPortraitSlot(
         return
     }
     val alpha by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0.48f,
+        targetValue = if (isActive) 1f else 0.42f,
         animationSpec = tween(220),
         label = "portraitAlpha"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isActive) 1.05f else 0.92f,
+        targetValue = if (isActive) 1.07f else 0.90f,
         animationSpec = tween(220),
         label = "portraitScale"
+    )
+    val liftY by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isActive) (-6).dp else 2.dp,
+        animationSpec = tween(220),
+        label = "portraitLift"
     )
 
     Box(
         modifier = Modifier
             .size(size)
+            .offset(y = liftY)
             .scale(scale)
             .alpha(alpha),
         contentAlignment = Alignment.BottomCenter
     ) {
+        if (isActive) {
+            val auraColor = if (isBoss) Color(0x66FF3B4D) else Color(0x55FFD54F)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.92f)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(auraColor, Color.Transparent)
+                        )
+                    )
+            )
+        }
         AnimatedContent(
             targetState = line.speakerId to line.expressionLevel,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },

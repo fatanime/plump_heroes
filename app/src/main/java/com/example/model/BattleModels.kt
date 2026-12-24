@@ -147,7 +147,9 @@ data class BattleState(
     val coliseumUsedHeroIds: Set<String> = emptySet(),
     val bossMidBattleQuote: HeroBattleQuote? = null,
     val bossMidBattleQuotes: List<HeroBattleQuote> = emptyList(),
-    val hasTriggeredBossMidQuote: Boolean = false
+    val hasTriggeredBossMidQuote: Boolean = false,
+    val isWorldBoss: Boolean = false,
+    val worldBossWeekKey: String? = null
 ) {
     fun isBattleOver(): Boolean {
         val playerAllDead = playerCards.none { it.isAlive }

@@ -143,27 +143,33 @@ data class HeroCard(
     val isSecret: Boolean = false
 ) {
     fun calculateTotalAtk(artifacts: List<Artifact>): Int {
-        val artifactBonus = artifacts.filter { it.id in equippedArtifactIds }.sumOf { it.atkBonus }
+        val equipped = artifacts.filter { it.id in equippedArtifactIds }
+        val artifactBonus = equipped.sumOf { it.atkBonus }
+        val setBonus = computeArtifactSetBonus(equipped)?.bonusAtk ?: 0
         val perLevelRate = if (id == "mi_and_na") 0.12 * 1.15 else 0.12
         val levelMultiplier = 1.0 + (level - 1) * perLevelRate
-        return ((baseAtk * levelMultiplier).toInt() + artifactBonus).coerceAtLeast(1)
+        return ((baseAtk * levelMultiplier).toInt() + artifactBonus + setBonus).coerceAtLeast(1)
     }
 
     fun calculateTotalArmor(artifacts: List<Artifact>): Int {
-        val artifactBonus = artifacts.filter { it.id in equippedArtifactIds }.sumOf { it.armorBonus }
+        val equipped = artifacts.filter { it.id in equippedArtifactIds }
+        val artifactBonus = equipped.sumOf { it.armorBonus }
+        val setBonus = computeArtifactSetBonus(equipped)?.bonusArmor ?: 0
         val baseArmorCalculated = if (heroType == HeroType.MELEE) {
             val levelMultiplier = 1.0 + (level - 1) * 0.08
             (baseArmor * levelMultiplier).toInt()
         } else {
             0
         }
-        return (baseArmorCalculated + artifactBonus).coerceAtLeast(0)
+        return (baseArmorCalculated + artifactBonus + setBonus).coerceAtLeast(0)
     }
 
     fun calculateTotalHp(artifacts: List<Artifact>): Int {
-        val artifactBonus = artifacts.filter { it.id in equippedArtifactIds }.sumOf { it.hpBonus }
+        val equipped = artifacts.filter { it.id in equippedArtifactIds }
+        val artifactBonus = equipped.sumOf { it.hpBonus }
+        val setBonus = computeArtifactSetBonus(equipped)?.bonusHp ?: 0
         val levelMultiplier = 1.0 + (level - 1) * 0.15
-        return ((baseHp * levelMultiplier).toInt() + artifactBonus).coerceAtLeast(5)
+        return ((baseHp * levelMultiplier).toInt() + artifactBonus + setBonus).coerceAtLeast(5)
     }
 
     // Skills unlock progressively: 1st at lvl 3, 2nd at lvl 5, 3rd at lvl 8

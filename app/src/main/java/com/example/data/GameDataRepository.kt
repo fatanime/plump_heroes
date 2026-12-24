@@ -1416,6 +1416,17 @@ class GameDataRepository(context: Context) {
             putInt("skipped_update_version_code", profile.skippedUpdateVersionCode)
             putLong("last_career_auto_battle_timestamp", profile.lastCareerAutoBattleTimestamp)
             putString("viewed_story_scenes", profile.viewedStorySceneIds.joinToString(","))
+            val presetsObj = org.json.JSONObject()
+            profile.deckPresets.forEach { (key, list) ->
+                presetsObj.put(key, org.json.JSONArray(list.map { it ?: "" }))
+            }
+            putString("deck_presets_json", presetsObj.toString())
+            putString("world_boss_week_key", profile.worldBossWeekKey ?: "")
+            putInt("world_boss_total_damage", profile.worldBossTotalDamage)
+            putString("world_boss_attempts_date", profile.worldBossAttemptsDate ?: "")
+            putInt("world_boss_attempts_used_today", profile.worldBossAttemptsUsedToday)
+            putString("world_boss_claimed_milestones", profile.worldBossClaimedMilestones.joinToString(","))
+            putString("claimed_achievement_ids", profile.claimedAchievementIds.joinToString(","))
             apply()
         }
     }
@@ -1493,6 +1504,35 @@ class GameDataRepository(context: Context) {
             viewedStoryStr.split(",").filter { it.isNotBlank() }.toSet()
         }
 
+        val deckPresets = runCatching {
+            val raw = prefs.getString("deck_presets_json", "") ?: ""
+            if (raw.isBlank()) emptyMap() else {
+                val obj = org.json.JSONObject(raw)
+                val map = mutableMapOf<String, List<String?>>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val arr = obj.optJSONArray(k) ?: continue
+                    val list = mutableListOf<String?>()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i, "")
+                        list.add(if (s.isBlank() || s == "null") null else s)
+                    }
+                    map[k] = list
+                }
+                map
+            }
+        }.getOrDefault(emptyMap())
+
+        val wbMilestonesStr = prefs.getString("world_boss_claimed_milestones", "") ?: ""
+        val wbMilestones = if (wbMilestonesStr.isBlank()) emptySet() else {
+            wbMilestonesStr.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        }
+        val claimedAchStr = prefs.getString("claimed_achievement_ids", "") ?: ""
+        val claimedAchievementIds = if (claimedAchStr.isBlank()) emptySet() else {
+            claimedAchStr.split(",").filter { it.isNotBlank() }.toSet()
+        }
+
         return PlayerProfile(
             name = name,
             level = level,
@@ -1539,7 +1579,14 @@ class GameDataRepository(context: Context) {
             isSoundMuted = prefs.getBoolean("sound_muted", false),
             skippedUpdateVersionCode = prefs.getInt("skipped_update_version_code", 0),
             lastCareerAutoBattleTimestamp = prefs.getLong("last_career_auto_battle_timestamp", 0L),
-            viewedStorySceneIds = viewedStorySceneIds
+            viewedStorySceneIds = viewedStorySceneIds,
+            deckPresets = deckPresets,
+            worldBossWeekKey = prefs.getString("world_boss_week_key", null)?.takeIf { it.isNotBlank() },
+            worldBossTotalDamage = prefs.getInt("world_boss_total_damage", 0),
+            worldBossAttemptsDate = prefs.getString("world_boss_attempts_date", null)?.takeIf { it.isNotBlank() },
+            worldBossAttemptsUsedToday = prefs.getInt("world_boss_attempts_used_today", 0),
+            worldBossClaimedMilestones = wbMilestones,
+            claimedAchievementIds = claimedAchievementIds
         )
     }
 
@@ -1791,6 +1838,17 @@ data class SaveImportResult(
             put("skippedUpdateVersionCode", profile.skippedUpdateVersionCode)
             put("lastCareerAutoBattleTimestamp", profile.lastCareerAutoBattleTimestamp)
             put("viewedStorySceneIds", org.json.JSONArray(profile.viewedStorySceneIds.toList()))
+            val presetsObj = org.json.JSONObject()
+            profile.deckPresets.forEach { (key, list) ->
+                presetsObj.put(key, org.json.JSONArray(list.map { it ?: "" }))
+            }
+            put("deckPresets", presetsObj)
+            put("worldBossWeekKey", profile.worldBossWeekKey ?: "")
+            put("worldBossTotalDamage", profile.worldBossTotalDamage)
+            put("worldBossAttemptsDate", profile.worldBossAttemptsDate ?: "")
+            put("worldBossAttemptsUsedToday", profile.worldBossAttemptsUsedToday)
+            put("worldBossClaimedMilestones", org.json.JSONArray(profile.worldBossClaimedMilestones.toList()))
+            put("claimedAchievementIds", org.json.JSONArray(profile.claimedAchievementIds.toList()))
         }
         root.put("profile", pObj)
 
@@ -1908,6 +1966,39 @@ data class SaveImportResult(
                 }
             }
 
+            val presetsObj = pObj.optJSONObject("deckPresets")
+            val importedPresets = mutableMapOf<String, List<String?>>()
+            if (presetsObj != null) {
+                val keys = presetsObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val arr = presetsObj.optJSONArray(k) ?: continue
+                    val list = mutableListOf<String?>()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i, "")
+                        list.add(if (s.isBlank() || s == "null") null else s)
+                    }
+                    importedPresets[k] = list
+                }
+            }
+
+            val wbMilestonesArr = pObj.optJSONArray("worldBossClaimedMilestones")
+            val wbMilestonesSet = mutableSetOf<Int>()
+            if (wbMilestonesArr != null) {
+                for (i in 0 until wbMilestonesArr.length()) {
+                    wbMilestonesSet.add(wbMilestonesArr.optInt(i))
+                }
+            }
+
+            val achArr = pObj.optJSONArray("claimedAchievementIds")
+            val claimedAchSet = mutableSetOf<String>()
+            if (achArr != null) {
+                for (i in 0 until achArr.length()) {
+                    val s = achArr.optString(i, "")
+                    if (s.isNotBlank()) claimedAchSet.add(s)
+                }
+            }
+
             val importedLevel = pObj.optInt("level", 1)
             val profile = PlayerProfile(
                 name = pObj.optString("name", "Хранительница"),
@@ -1955,7 +2046,14 @@ data class SaveImportResult(
                 isSoundMuted = pObj.optBoolean("isSoundMuted", false),
                 skippedUpdateVersionCode = pObj.optInt("skippedUpdateVersionCode", 0),
                 lastCareerAutoBattleTimestamp = pObj.optLong("lastCareerAutoBattleTimestamp", 0L),
-                viewedStorySceneIds = viewedStorySet
+                viewedStorySceneIds = viewedStorySet,
+                deckPresets = importedPresets,
+                worldBossWeekKey = pObj.optString("worldBossWeekKey", "").takeIf { it.isNotBlank() },
+                worldBossTotalDamage = pObj.optInt("worldBossTotalDamage", 0),
+                worldBossAttemptsDate = pObj.optString("worldBossAttemptsDate", "").takeIf { it.isNotBlank() },
+                worldBossAttemptsUsedToday = pObj.optInt("worldBossAttemptsUsedToday", 0),
+                worldBossClaimedMilestones = wbMilestonesSet,
+                claimedAchievementIds = claimedAchSet
             )
 
             val hArray = root.optJSONArray("heroes")

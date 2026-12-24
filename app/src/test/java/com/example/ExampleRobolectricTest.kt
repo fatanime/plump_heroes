@@ -5397,11 +5397,15 @@ class ExampleRobolectricTest {
                 ?: java.io.File("../apk-distribution/version.json").takeIf { it.exists() }
             versionFile?.let { file ->
                 val raw = file.readText()
-                assertTrue("version.json must target 1.7.1", raw.contains("\"versionName\": \"1.7.1\""))
-                assertTrue("version.json must target plump_heroes_1_7_1.apk", raw.contains("plump_heroes_1_7_1.apk"))
+                assertTrue("version.json must target 1.7.2", raw.contains("\"versionName\": \"1.7.2\""))
+                assertTrue("version.json must target plump_heroes_1_7_2.apk", raw.contains("plump_heroes_1_7_2.apk"))
                 assertTrue(
-                    "version.json must include exact v1.7.1 changelog",
-                    raw.contains("Обновлены фоны уровней и изменены изображения Эванды.")
+                    "version.json must include festive RU greeting",
+                    raw.contains("С наступающим Новым годом и Рождеством!")
+                )
+                assertTrue(
+                    "version.json must include festive EN greeting",
+                    raw.contains("Merry Christmas and Happy New Year!")
                 )
                 secretNames.forEach { secret ->
                     assertFalse("version.json must not mention $secret", raw.contains(secret, ignoreCase = true))
@@ -6372,4 +6376,114 @@ class ExampleRobolectricTest {
             prefs.edit().clear().commit()
         }
     }
+
+    @Test
+    fun `v1_7_2 artifact set bonuses compute accurately for 2-piece and 3-piece sets`() {
+        val weapon = Artifact(
+            id = "s1", name = "Sword", effectDescription = "", rarity = CardRarity.RARE,
+            slot = ArtifactSlot.WEAPON, atkBonus = 20, armorBonus = 0, hpBonus = 0,
+            setTag = "HUNTER_SET"
+        )
+        val armor = Artifact(
+            id = "s2", name = "Mail", effectDescription = "", rarity = CardRarity.RARE,
+            slot = ArtifactSlot.ARMOR, atkBonus = 0, armorBonus = 16, hpBonus = 40,
+            setTag = "HUNTER_SET"
+        )
+        val relic = Artifact(
+            id = "s3", name = "Charm", effectDescription = "", rarity = CardRarity.RARE,
+            slot = ArtifactSlot.RELIC, atkBonus = 8, armorBonus = 4, hpBonus = 20,
+            setTag = "HUNTER_SET"
+        )
+        assertNull(computeArtifactSetBonus(listOf(weapon)))
+        val twoBonus = computeArtifactSetBonus(listOf(weapon, armor))
+        assertNotNull(twoBonus)
+        assertEquals(2, twoBonus!!.piecesCount)
+        assertTrue(twoBonus.bonusAtk >= 2 && twoBonus.bonusHp >= 6)
+
+        val threeBonus = computeArtifactSetBonus(listOf(weapon, armor, relic))
+        assertNotNull(threeBonus)
+        assertEquals(3, threeBonus!!.piecesCount)
+        assertTrue(threeBonus.bonusAtk > twoBonus.bonusAtk && threeBonus.bonusHp > twoBonus.bonusHp)
+
+        val hero = GameDataRepository(ApplicationProvider.getApplicationContext<Application>())
+            .getInitialHeroCards().first().copy(equippedArtifactIds = listOf("s1", "s2"))
+        val basePlusRaw = hero.baseAtk + weapon.atkBonus + armor.atkBonus
+        assertTrue(hero.calculateTotalAtk(listOf(weapon, armor)) > basePlusRaw)
+    }
+
+    @Test
+    fun `v1_7_2 squad elemental synergies detect 2-piece bonus and 4-element Harmony`() {
+        val templates = GameDataRepository(ApplicationProvider.getApplicationContext<Application>()).getInitialHeroCards()
+        val steel2 = templates.filter { it.element == Element.STEEL }.take(2)
+        if (steel2.size == 2) {
+            val syn = computeSquadElementSynergies(steel2)
+            assertTrue(syn.any { it.id == "steel_2" && it.armorMultiplier > 0.0 })
+        }
+
+        val oneEach = listOf(Element.STEEL, Element.MAGIC, Element.BLIGHT, Element.LIGHT).mapNotNull { el ->
+            templates.firstOrNull { it.element == el }
+        }
+        if (oneEach.size == 4) {
+            val syn = computeSquadElementSynergies(oneEach)
+            assertEquals(1, syn.size)
+            assertTrue(syn.first().isHarmony)
+            val (bAtk, bArm, bHp) = applyElementSynergiesToStats(100, 50, 200, syn)
+            assertEquals(110, bAtk)
+            assertEquals(55, bArm)
+            assertEquals(220, bHp)
+        }
+    }
+
+    @Test
+    fun `v1_7_2 squad presets, world boss milestones, and achievements persist and award rewards`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = app.getSharedPreferences("plump_heroes_prefs", Context.MODE_PRIVATE)
+        try {
+            prefs.edit().clear().commit()
+            val repo = GameDataRepository(app)
+            val now = 1_766_580_000_000L
+            val weekKey = computeCurrentWorldBossWeekKey(now)
+            repo.savePlayerProfile(
+                PlayerProfile(
+                    name = "Commander",
+                    level = 8,
+                    gold = 100,
+                    gems = 10,
+                    battlesWon = 5,
+                    isTutorialCompleted = true,
+                    isStoryRead = true,
+                    worldBossWeekKey = weekKey,
+                    worldBossTotalDamage = 1600,
+                    maxSeenTimestamp = now
+                )
+            )
+            val vm = GameViewModel(app)
+
+            // Squad Preset save, reload & export/import round-trip
+            val originalDeck = vm.playerProfile.value.activeDeckHeroIds
+            vm.saveDeckPreset("2")
+            assertEquals(originalDeck, vm.playerProfile.value.deckPresets["2"])
+            val exported = vm.exportSaveToJson()
+            prefs.edit().clear().commit()
+            val vm2 = GameViewModel(app)
+            assertTrue(vm2.importSaveFromJson(exported))
+            assertEquals(originalDeck, vm2.playerProfile.value.deckPresets["2"])
+            assertTrue(vm2.loadDeckPreset("2"))
+
+            // World Boss milestone claim
+            val goldBeforeWb = vm2.playerProfile.value.gold
+            assertTrue(vm2.claimWorldBossMilestone(500, nowMs = now))
+            assertFalse("Cannot double-claim milestone", vm2.claimWorldBossMilestone(500, nowMs = now))
+            assertEquals(goldBeforeWb + 400, vm2.playerProfile.value.gold)
+
+            // Achievements claim
+            val goldBeforeAch = vm2.playerProfile.value.gold
+            assertTrue(vm2.claimAchievementReward("ach_win_1"))
+            assertFalse("Cannot double-claim achievement", vm2.claimAchievementReward("ach_win_1"))
+            assertEquals(goldBeforeAch + 250, vm2.playerProfile.value.gold)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
 }
+

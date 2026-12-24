@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,11 +19,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.i18n.GameLocaleState
 import com.example.i18n.localizedName
 import com.example.i18n.localizedSubtitle
 import com.example.i18n.localizedTitle
@@ -37,13 +44,19 @@ fun CampaignScreen(
     chapters: List<CampaignChapter>,
     playerLevel: Int,
     selectedChapterId: Int = 1,
+    foundAmulets: List<String> = emptyList(),
     onSelectChapter: (Int) -> Unit = {},
     onStartBattle: (CampaignStage) -> Unit,
+    onOpenWorldBoss: (() -> Unit)? = null,
     onBackToHub: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val currentChapter = chapters.firstOrNull { it.id == selectedChapterId } ?: chapters.firstOrNull()
     val selectedTabIndex = chapters.indexOfFirst { it.id == currentChapter?.id }.coerceAtLeast(0)
+    var isMapExpanded by remember { mutableStateOf(true) }
+    val isEpilogueUnlocked = remember(chapters) {
+        chapters.flatMap { it.stages }.any { it.id == 406 && it.stars > 0 }
+    }
 
     Column(
         modifier = modifier
@@ -78,23 +91,62 @@ fun CampaignScreen(
             }
         }
 
-        // Campaign Header
-        Text(
-            text = tr("Карьера: Битвы Героинь", "Career: Heroines' Battles"),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = GameGoldLight
-        )
-        Text(
-            text = tr(
-                "Миссии открываются с получением опыта игрока. Только здесь добываются редкие артефакты!",
-                "Missions unlock as you gain player EXP. Rare artifacts can only be earned here!"
-            ),
-            fontSize = 10.5.sp,
-            color = Color(0xFFAFA2C6)
-        )
+        // Campaign Header + Map Toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("Карьера: Битвы Героинь", "Career: Heroines' Battles"),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GameGoldLight
+                )
+                Text(
+                    text = tr(
+                        "Миссии открываются с получением опыта игрока. Только здесь добываются редкие артефакты!",
+                        "Missions unlock as you gain player EXP. Rare artifacts can only be earned here!"
+                    ),
+                    fontSize = 10.sp,
+                    color = Color(0xFFAFA2C6),
+                    maxLines = 2
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF281D3F),
+                border = BorderStroke(1.dp, GameGold.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { isMapExpanded = !isMapExpanded }
+                    .testTag("campaign_map_toggle")
+            ) {
+                Text(
+                    text = if (isMapExpanded) tr("🗺️ Скрыть", "🗺️ Hide") else tr("🗺️ Карта", "🗺️ Map"),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GameGoldLight,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
+
+        // Interactive World Map of Avresia
+        if (isMapExpanded) {
+            AvresiaInteractiveMapCard(
+                chapters = chapters,
+                selectedChapterId = currentChapter?.id ?: 1,
+                foundAmulets = foundAmulets,
+                onSelectChapter = onSelectChapter
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
 
         // Chapter Selection Tabs
         ScrollableTabRow(
@@ -137,7 +189,7 @@ fun CampaignScreen(
                         color = Color.White,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = chapter.localizedSubtitle(),
@@ -145,7 +197,7 @@ fun CampaignScreen(
                         color = Color(0xFFC7B9E3),
                         maxLines = 1,
                         softWrap = false,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -164,6 +216,168 @@ fun CampaignScreen(
                         playerLevel = playerLevel,
                         onFight = { onStartBattle(stage) }
                     )
+                }
+
+                // Post-game Epilogue Banner (shown at end of Chapter 4 once 4-6 is cleared)
+                if (chapter.id == 4 && isEpilogueUnlocked && onOpenWorldBoss != null) {
+                    item(key = "epilogue_world_boss_banner") {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .testTag("campaign_epilogue_banner"),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.8.dp, Color(0xFFFF7043)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1320))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color(0xFF3E1624), Color(0xFF241332))
+                                        )
+                                    )
+                                    .padding(14.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tr("🔥 Эпилог: Эхо Разлома", "🔥 Epilogue: Rift Echo"),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFFFFCCBC)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = tr(
+                                                "История завершена, но древние владычицы вновь бросают вызов. Сразитесь с еженедельным Мировым Боссом!",
+                                                "The saga concludes, yet ancient sovereigns rise again. Challenge the Weekly World Boss!"
+                                            ),
+                                            fontSize = 11.sp,
+                                            color = Color(0xFFE6D5E8)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Button(
+                                        onClick = onOpenWorldBoss,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFFF7043),
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("epilogue_open_world_boss_button")
+                                    ) {
+                                        Text(
+                                            text = tr("Босс", "Boss"),
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvresiaInteractiveMapCard(
+    chapters: List<CampaignChapter>,
+    selectedChapterId: Int,
+    foundAmulets: List<String>,
+    onSelectChapter: (Int) -> Unit
+) {
+    val mapDrawable = if (GameLocaleState.isEnglish) R.drawable.map_en else R.drawable.map
+    val markerConfigs = listOf(
+        // chapterId, amuletId, xFraction, yFraction, shortLabelRu, shortLabelEn
+        Triple(1, "amulet_south", 0.50f to 0.72f),
+        Triple(2, "amulet_east", 0.78f to 0.46f),
+        Triple(3, "amulet_north", 0.48f to 0.14f),
+        Triple(4, "amulet_west", 0.16f to 0.44f)
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("campaign_avresia_map_card"),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.4.dp, GameGold.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF140D22))
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+        ) {
+            val w = maxWidth
+            val h = maxHeight
+
+            Image(
+                painter = painterResource(id = mapDrawable),
+                contentDescription = tr("Карта Аврезии", "Map of Avresia"),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x330B0615))
+            )
+
+            markerConfigs.forEach { (chId, amuletId, coords) ->
+                val ch = chapters.firstOrNull { it.id == chId } ?: return@forEach
+                val cleared = ch.stages.count { it.stars > 0 }
+                val total = ch.stages.size
+                val isSelected = selectedChapterId == chId
+                val hasAmulet = amuletId in foundAmulets
+                val offsetX = (w * coords.first) - 42.dp
+                val offsetY = (h * coords.second) - 24.dp
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) Color(0xEE3E2614) else Color(0xDD1A112E),
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.1.dp,
+                        color = if (isSelected) GameGold else if (hasAmulet) Color(0xFF81C784) else Color(0xFF8F77BA)
+                    ),
+                    modifier = Modifier
+                        .offset(
+                            x = offsetX.coerceIn(4.dp, (w - 88.dp).coerceAtLeast(4.dp)),
+                            y = offsetY.coerceIn(4.dp, (h - 50.dp).coerceAtLeast(4.dp))
+                        )
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectChapter(chId) }
+                        .testTag("map_chapter_marker_$chId")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (hasAmulet) "🧭" else if (cleared >= total && total > 0) "★" else "⚔️",
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            text = tr("Гл.$chId $cleared/$total", "Ch.$chId $cleared/$total"),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelected) GameGoldLight else Color.White,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }

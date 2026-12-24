@@ -70,6 +70,8 @@ class BattleViewModel : ViewModel() {
         towerFloor: Int = 0,
         towerRuleLabel: String? = null,
         isBoss: Boolean = false,
+        isWorldBoss: Boolean = false,
+        worldBossWeekKey: String? = null,
         onBattleEnd: (isVictory: Boolean, state: BattleState) -> Unit
     ) {
         this.onBattleEndCallback = onBattleEnd
@@ -123,7 +125,9 @@ class BattleViewModel : ViewModel() {
             isTower = isTower,
             towerFloor = towerFloor,
             towerRuleLabel = towerRuleLabel,
-            isBoss = isBoss
+            isBoss = isBoss,
+            isWorldBoss = isWorldBoss,
+            worldBossWeekKey = worldBossWeekKey
         )
     }
 

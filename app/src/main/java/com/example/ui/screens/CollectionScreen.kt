@@ -45,8 +45,10 @@ fun CollectionScreen(
     heroes: List<HeroCard>,
     chapters: List<CampaignChapter>,
     isCampaign100Percent: Boolean,
+    artifacts: List<Artifact> = emptyList(),
     onOpenBonusGallery: () -> Unit,
     onOpenStoryArchive: () -> Unit,
+    onClaimAchievement: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val allStages = remember(chapters) { chapters.flatMap { it.stages } }
@@ -445,7 +447,169 @@ fun CollectionScreen(
             }
         }
 
-        // 4. Hall of Feats (Player Progress Summary)
+        // 4. Achievements Section
+        val achievementStates = remember(profile, heroes, artifacts) {
+            computeAchievementStates(profile, heroes, artifacts)
+        }
+        val claimableAchievementsCount = achievementStates.count { it.isClaimable }
+        val completedAchievementsCount = achievementStates.count { it.isCompleted }
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("collection_achievements_card"),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = GameSurfaceDark),
+            border = BorderStroke(
+                width = if (claimableAchievementsCount > 0) 1.6.dp else 1.dp,
+                color = if (claimableAchievementsCount > 0) GameGold else Color(0xFF453664)
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("🏅 Достижения", "🏅 Achievements"),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GameGoldLight
+                    )
+                    Text(
+                        text = "$completedAchievementsCount/${achievementStates.size}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        color = GameGold
+                    )
+                }
+
+                achievementStates.forEach { state ->
+                    val def = state.def
+                    val frac = (state.progress.toFloat() / def.target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = when {
+                            state.isClaimed -> Color(0xFF172520)
+                            state.isClaimable -> Color(0xFF332619)
+                            else -> Color(0xFF1D1530)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                state.isClaimed -> Color(0xFF4CAF50)
+                                state.isClaimable -> GameGold
+                                else -> Color(0xFF382A52)
+                            }
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(text = def.icon, fontSize = 18.sp)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tr(def.titleRu, def.titleEn),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = tr(def.descRu, def.descEn),
+                                            fontSize = 10.sp,
+                                            color = Color(0xFFB5A7CE),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "+${def.rewardGold}💰  +${def.rewardGems}💎",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = GameGoldLight
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                when {
+                                    state.isClaimed -> Text(
+                                        text = "✓",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF81C784)
+                                    )
+                                    state.isClaimable -> Button(
+                                        onClick = { onClaimAchievement(def.id) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = GameGold,
+                                            contentColor = Color.Black
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("claim_achievement_${def.id}")
+                                    ) {
+                                        Text(
+                                            text = tr("Забрать", "Claim"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                    else -> Text(
+                                        text = "${state.progress}/${def.target}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFC5B8DF)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(Color(0xFF130E20))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(frac)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(
+                                            if (state.isClaimed || state.isCompleted) Color(0xFF81C784) else GameGold
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Hall of Feats (Player Progress Summary)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),

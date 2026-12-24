@@ -146,7 +146,14 @@ data class PlayerProfile(
     val isSoundMuted: Boolean = false,
     val skippedUpdateVersionCode: Int = 0,
     val lastCareerAutoBattleTimestamp: Long = 0L,
-    val viewedStorySceneIds: Set<String> = emptySet()
+    val viewedStorySceneIds: Set<String> = emptySet(),
+    val deckPresets: Map<String, List<String?>> = emptyMap(),
+    val worldBossWeekKey: String? = null,
+    val worldBossTotalDamage: Int = 0,
+    val worldBossAttemptsDate: String? = null,
+    val worldBossAttemptsUsedToday: Int = 0,
+    val worldBossClaimedMilestones: Set<Int> = emptySet(),
+    val claimedAchievementIds: Set<String> = emptySet()
 )
 
 const val CAREER_AUTO_BATTLE_COOLDOWN_MS = 2L * 60L * 60L * 1000L

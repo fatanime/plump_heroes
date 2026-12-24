@@ -32,6 +32,8 @@ import com.example.model.Element
 import com.example.model.HERO_FILTER_ELEMENTS
 import com.example.model.HeroCard
 import com.example.model.HeroType
+import com.example.model.computeArtifactSetBonus
+import com.example.model.computeSquadElementSynergies
 import com.example.model.secretUnlockShardsTarget
 import com.example.ui.components.HeroCardItem
 import com.example.ui.components.getCardFrameColor
@@ -65,6 +67,9 @@ fun RosterScreen(
     heroes: List<HeroCard>,
     activeDeckHeroIds: List<String?>,
     artifacts: List<Artifact> = emptyList(),
+    deckPresets: Map<String, List<String?>> = emptyMap(),
+    onSaveDeckPreset: (String) -> Unit = {},
+    onLoadDeckPreset: (String) -> Unit = {},
     onSelectHeroForDetails: (HeroCard) -> Unit,
     onAssignHeroToSlot: (Int, String?) -> Unit,
     onShowLockedMessage: (String) -> Unit = {},
@@ -140,6 +145,71 @@ fun RosterScreen(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+        }
+
+        // Squad Presets Bar (1, 2, 3)
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("1", "2", "3").forEach { key ->
+                    val savedIds = deckPresets[key]
+                    val isFilled = savedIds != null && savedIds.any { it != null }
+                    val isActiveMatch = isFilled && savedIds == activeDeckHeroIds
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("deck_preset_container_$key"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = when {
+                            isActiveMatch -> Color(0xFF3A2918)
+                            isFilled -> Color(0xFF251B3B)
+                            else -> Color(0xFF191326)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                isActiveMatch -> GameGold
+                                isFilled -> Color(0xFF6B5399)
+                                else -> Color(0xFF3B2E54)
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))
+                                    .clickable { onLoadDeckPreset(key) }
+                                    .testTag("deck_preset_load_$key")
+                            ) {
+                                Text(
+                                    text = if (isFilled) tr("Отряд #$key", "Squad #$key") else tr("Пусто #$key", "Empty #$key"),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isActiveMatch) GameGoldLight else if (isFilled) Color.White else Color(0xFF9C8FB3),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            IconButton(
+                                onClick = { onSaveDeckPreset(key) },
+                                modifier = Modifier.testTag("deck_preset_save_$key")
+                            ) {
+                                Text(text = "💾", fontSize = 13.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -310,6 +380,76 @@ fun RosterScreen(
                             maxLines = 1,
                             softWrap = false
                         )
+                    }
+                }
+            }
+
+            // Active Elemental Synergies & Artifact Set Bonuses strip
+            val activeSynergies = remember(deckHeroes) { computeSquadElementSynergies(deckHeroes) }
+            val activeSetBonuses = remember(deckHeroes, artifacts) {
+                deckHeroes.mapNotNull { hero ->
+                    val eq = hero.equippedArtifactIds.mapNotNull { id -> artifacts.firstOrNull { it.id == id } }
+                    computeArtifactSetBonus(eq)?.let { bonus -> hero.localizedName() to bonus }
+                }
+            }
+            if (activeSynergies.isNotEmpty() || activeSetBonuses.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    activeSynergies.forEach { syn ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (syn.isHarmony) Color(0xFF332616) else Color(0xFF21183A),
+                            border = BorderStroke(
+                                1.dp,
+                                if (syn.isHarmony) GameGold else Color(0xFF7B5FB8)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("roster_synergy_chip_${syn.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(text = syn.symbol, fontSize = 12.sp)
+                                Text(
+                                    text = tr(syn.titleRu, syn.titleEn),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (syn.isHarmony) GameGoldLight else Color.White
+                                )
+                                Text(
+                                    text = "• " + tr(syn.descriptionRu, syn.descriptionEn),
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFD5CBE9),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    activeSetBonuses.forEach { (heroName, bonus) ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF2B2018),
+                            border = BorderStroke(1.dp, GameGold.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "✨ $heroName — ${tr(bonus.titleRu, bonus.titleEn)} (+${bonus.bonusAtk}⚔ +${bonus.bonusArmor}🛡 +${bonus.bonusHp}❤)",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GameGoldLight,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
